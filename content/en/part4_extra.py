@@ -209,7 +209,7 @@ EXTRA['nwd'] = [
  dict(q='Factorise a number into primes. Print the factors in ascending order separated by spaces.<br><code>360</code> → <code>2 2 2 3 3 5</code>', hint='Divide by d as long as you can, then d += 1.'),
 ]
 EXTRA['bledy'] = [
- dict(q='Which error will this code raise?', why='The text "3.5" is not a valid whole number.'),
+ dict(q='The user types 3.5. Click the line where Python raises an error.', why='int("3.5") will not work – numbers with a decimal point are converted with float(). Python raises ValueError.'),
  dict(q='Read the message and click the buggy line.', code='''numbers = [1, 2, 3]
 for i in range(len(numbers)):
     numbers[i] = numbers[i] * 2

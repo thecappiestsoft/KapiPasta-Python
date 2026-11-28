@@ -25,7 +25,7 @@ body{--ok:#4caf6e;--bad:#e5534b;--warn:#e0a52b;--r:10px}
 #ide{display:flex;flex-direction:column;height:100vh;height:100dvh}
 .toolbar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border-bottom:1px solid var(--line);min-height:46px}
 .tb-logo{display:flex;align-items:center;gap:6px;font-weight:700;background:none;border:0;padding:2px 6px;border-radius:8px}
-.tb-logo .lg{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:15px}
+.tb-logo .lg{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#4a8fd0 0%,#2f6aa0 52%,#ffd43b 58%,#ffe98f 100%);display:grid;place-items:center;font-size:15px}
 .tb-proj{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;border:0;background:none;color:var(--text);max-width:40vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tb-proj:hover,.tb-btn:hover,.tb-logo:hover{background:var(--hover)}
 .tb-sp{flex:1}
@@ -401,3 +401,46 @@ textarea.inp{font-family:'JetBrains Mono',monospace;font-size:12px;min-height:80
 .proj .pg{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .tree .grade{min-width:17px;height:17px;font-size:11px}
 .cfggrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.cfggrid label{display:flex;align-items:center;gap:6px;font-size:13px}.cfggrid .inp{width:70px}
+
+/* ===== IDE: Visual Studio Code look ===== */
+.ide-ico{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:7px;font:800 12px 'JetBrains Mono',monospace;color:#fff}
+.ide-ico.pycharm{background:linear-gradient(135deg,#21d789,#fcf84a 60%,#07c3f2)}.ide-ico.pycharm{color:#000}
+.ide-ico.vscode{background:#0078d4}
+.menubar{display:flex;gap:1px;font-size:13px;margin-left:4px}
+.menubar span{padding:3px 7px;border-radius:5px;color:var(--muted);cursor:default}
+.menubar span:hover{background:var(--hover);color:var(--text)}
+.cmdcenter{flex:0 1 380px;margin:0 auto;border:1px solid var(--line);border-radius:7px;padding:3px 10px;font-size:12.5px;color:var(--muted);text-align:center;background:var(--editor);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ide-vscode .tb-proj{display:none}
+.ide-vscode .toolbar{min-height:38px;padding:3px 8px}
+.ide-vscode .tb-sp{flex:0}
+.ide-vscode .stripe{width:48px;background:var(--panel)}
+.ide-vscode .stripe button{border-radius:0;width:48px;height:44px;font-size:20px;opacity:.65}
+.ide-vscode .stripe button.on,.ide-vscode .stripe button:hover{background:none;opacity:1}
+.ide-vscode .stripe button.on::before{left:0;top:0;bottom:0;width:2px;border-radius:0}
+.ide-vscode .tab{border-bottom:0;border-top:2px solid transparent;border-right:1px solid var(--line);padding:8px 12px}
+.ide-vscode .tab.on{border-top-color:var(--accent)}
+.ide-vscode .pane-title{font-size:11px;letter-spacing:.06em}
+.ide-vscode .statusbar{background:var(--accent);color:#fff;border-top:0}
+.ide-vscode .statusbar .it{color:#fff}
+.ide-vscode .statusbar .xpbar{background:rgba(255,255,255,.3)}
+.ide-vscode .statusbar .xpbar i{background:#fff}
+.ide-vscode .code,.ide-vscode .runwin{border-radius:4px}
+.ide-vscode .btn{border-radius:4px}
+/* playground files + terminal */
+.ftabs{display:flex;gap:2px;padding:4px 6px 0;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.ftab{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-bottom:0;background:none;padding:5px 10px;border-radius:7px 7px 0 0;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ftab.on{background:var(--con);border-color:var(--line);color:var(--text)}
+.ftab .x{opacity:.5;padding:0 3px;border-radius:4px}.ftab .x:hover{opacity:1;background:var(--hover)}
+.ftab.add{font-weight:700}
+.runwin.term pre{max-height:240px;min-height:60px}
+.term-in{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:5px 10px;font-family:'JetBrains Mono',monospace;color:var(--accent2)}
+.tin{flex:1;border:0;outline:none;background:transparent;color:var(--c-txt);font-size:13px}
+.errlabel{font-family:Inter,sans-serif;font-weight:700;font-size:12.5px;color:var(--bad);margin:6px 0 2px;white-space:normal}
+.runwin .rh .btn{padding:2px 8px}
+/* teacher: unlock code, outcomes */
+.unlbox{margin:12px 0;padding:10px 12px;border:1px dashed var(--accent);border-radius:10px;line-height:2}
+.big-code{font-size:17px;font-weight:800;letter-spacing:.04em;background:var(--hover);padding:2px 8px;border-radius:6px;color:var(--accent)}
+.skills{display:flex;flex-direction:column;gap:8px}
+.skill{display:grid;grid-template-columns:minmax(200px,1fr) 1.3fr 50px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.skill .pbar{height:10px}
+.inp.mono{font-family:'JetBrains Mono',monospace}

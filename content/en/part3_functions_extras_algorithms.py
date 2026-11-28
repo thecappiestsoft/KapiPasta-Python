@@ -211,7 +211,9 @@ except ValueError:
     print("OK")
 except ValueError:
     print("Error")''', opts=['Error', 'OK', 'OK\nError', '12'], why='int("12a") raises ValueError, so print("OK") does not run.'),
-  dict(q='Which error does <code>10 / 0</code> raise?', why='Division by zero is ZeroDivisionError.'),
+  dict(q='The program raises an error. Click the buggy line.', code='''a = 10
+b = 0
+print(a / b)''', fix='if b != 0: print(a / b)', why='Division by zero – ZeroDivisionError. Check the divisor before dividing or use try/except.'),
   dict(q='Fill in the word that catches the error', code='''try:
     print(1 / 0)
 ___ ZeroDivisionError:
@@ -437,12 +439,19 @@ print("Kapi is " + age + " years old")''',
        scene=dict(s='err', err='TypeError: can only concatenate str (not "int") to str', caught=False, cap='Kapi tries to glue text to a number – and everything falls apart. The message says: you can only join str with str. Fix: str(age) or an f-string.')),
  ],
  tasks=[
-  dict(q='Which error does <code>print("a" + 1)</code> raise?', why="You can't add text and a number – that's a type error."),
-  dict(q='Which error will this code raise?', code='''name = "Kapi"
-print(nmae)''', why='A typo: nmae does not exist.'),
-  dict(q='Which error will this code raise?', why='The list has indexes 0–2.'),
-  dict(q='Which error will this code raise?', why='A missing dictionary key is a KeyError.'),
-  dict(q='Which error will this code raise?', opts=['IndentationError', 'SyntaxError: missing colon', 'NameError', 'TypeError'], why='The function body must be indented.'),
+  dict(q='Read the error message and click the buggy line.', code='''age = 15
+print("I am " + age + " years old")''', fix='print("I am " + str(age) + " years old")', why="You can't add text and a number – TypeError. Convert the number to text: str(age), or use an f-string."),
+  dict(q='Read the error message and click the buggy line.', code='''name = "Kapi"
+print(name.upper())
+print(nmae)''', fix='print(name)', why='A typo: nmae does not exist – NameError.'),
+  dict(q='Read the error message and click the line that needs fixing.', code='''t = [1, 2, 3]
+for i in range(4):
+    print(t[i])''', fix='for i in range(len(t)):', why='The list has indexes 0–2, but the loop goes up to 3 – IndexError on line 3, but the cause is the range on line 2.'),
+  dict(q='Read the error message and click the buggy line.', code='''grades = {"Ann": 5}
+print(grades["ann"])''', fix='print(grades["Ann"])', why='Dictionary keys are case-sensitive – KeyError.'),
+  dict(q='Read the error message and click the buggy line.', code='''def area(a, b):
+result = a * b
+    return result''', fix='    result = a * b', why='The function body must be indented – IndentationError.'),
   dict(q='Read the error message and click the buggy line.', fix='Check that b != 0 before dividing.', why='ZeroDivisionError – division by b, which is 0.'),
   dict(q='Read the error message and click the line that needs fixing.', code='''t = [4, 5, 6]
 print(sum(t)

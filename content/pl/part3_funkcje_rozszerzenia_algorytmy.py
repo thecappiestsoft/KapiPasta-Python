@@ -248,7 +248,9 @@ except ValueError:
     print("OK")
 except ValueError:
     print("Błąd")''', opts=['Błąd', 'OK', 'OK\nBłąd', '12'], a=0, out=True, why='int("12a") zgłasza ValueError, więc print("OK") się nie wykona.'),
-   dict(t='quiz', l=1, q='Jaki błąd zgłosi <code>10 / 0</code>?', opts=['ZeroDivisionError', 'ValueError', 'TypeError', 'NameError'], a=0, why='Dzielenie przez zero to ZeroDivisionError.'),
+   dict(t='bug', l=1, q='Program zgłasza błąd. Kliknij winną linię.', code='''a = 10
+b = 0
+print(a / b)''', line=2, fix='if b != 0: print(a / b)', why='Dzielenie przez zero – ZeroDivisionError. Sprawdź dzielnik przed dzieleniem albo użyj try/except.'),
    dict(t='fill', l=1, q='Uzupełnij słowo, które łapie błąd', code='''try:
     print(1 / 0)
 ___ ZeroDivisionError:
@@ -554,16 +556,19 @@ print("Kapi ma " + wiek + " lata")''',
         scene=dict(s='err', err='TypeError: can only concatenate str (not "int") to str', caught=False, cap='Kapi próbuje skleić tekst z liczbą – i wszystko się rozsypuje. Komunikat mówi: można łączyć tylko str ze str. Rozwiązanie: str(wiek) albo f-string.')),
   ],
   tasks=[
-   dict(t='quiz', l=1, q='Jaki błąd zgłosi kod <code>print("a" + 1)</code>?', code='print("a" + 1)', opts=['TypeError', 'ValueError', 'SyntaxError', 'NameError'], a=0, err=True,
-        why='Nie można dodać tekstu i liczby – to błąd typów.'),
-   dict(t='quiz', l=1, q='Jaki błąd zgłosi kod?', code='''imie = "Kapi"
-print(imei)''', opts=['NameError', 'TypeError', 'SyntaxError', 'KeyError'], a=0, err=True, why='Literówka: imei nie istnieje.'),
-   dict(t='quiz', l=1, q='Jaki błąd zgłosi kod?', code='''t = [1, 2, 3]
-print(t[3])''', opts=['IndexError', 'KeyError', 'ValueError', 'TypeError'], a=0, err=True, why='Lista ma indeksy 0–2.'),
-   dict(t='quiz', l=1, q='Jaki błąd zgłosi kod?', code='''d = {"a": 1}
-print(d["b"])''', opts=['KeyError', 'IndexError', 'NameError', 'ValueError'], a=0, err=True, why='Brak klucza w słowniku to KeyError.'),
-   dict(t='quiz', l=3, q='Jaki błąd zgłosi kod?', code='''def f():
-return 5''', opts=['IndentationError', 'SyntaxError: brak dwukropka', 'NameError', 'TypeError'], a=0, err=True, why='Ciało funkcji musi być wcięte.'),
+   dict(t='bug', l=1, q='Przeczytaj komunikat błędu i kliknij winną linię.', code='''wiek = 15
+print("Mam " + wiek + " lat")''', line=1, fix='print("Mam " + str(wiek) + " lat")', why='Nie można dodać tekstu i liczby – TypeError. Zamień liczbę na tekst: str(wiek) albo użyj f-stringa.'),
+   dict(t='bug', l=1, q='Przeczytaj komunikat błędu i kliknij winną linię.', code='''imie = "Kapi"
+print(imie.upper())
+print(imei)''', line=2, fix='print(imie)', why='Literówka: imei nie istnieje – NameError.'),
+   dict(t='bug', l=1, q='Przeczytaj komunikat błędu i kliknij linię, którą trzeba poprawić.', code='''t = [1, 2, 3]
+for i in range(4):
+    print(t[i])''', line=1, cause=True, fix='for i in range(len(t)):', why='Lista ma indeksy 0–2, a pętla dochodzi do 3 – IndexError w linii 3, ale przyczyną jest zakres w linii 2.'),
+   dict(t='bug', l=1, q='Przeczytaj komunikat błędu i kliknij winną linię.', code='''oceny = {"Ola": 5}
+print(oceny["ola"])''', line=1, fix='print(oceny["Ola"])', why='Klucze słownika rozróżniają wielkość liter – KeyError.'),
+   dict(t='bug', l=3, q='Przeczytaj komunikat błędu i kliknij winną linię.', code='''def pole(a, b):
+wynik = a * b
+    return wynik''', line=1, fix='    wynik = a * b', why='Ciało funkcji musi być wcięte – IndentationError.'),
    dict(t='bug', l=1, q='Przeczytaj komunikat błędu i kliknij winną linię.', code='''a = 5
 b = 0
 c = a + 2

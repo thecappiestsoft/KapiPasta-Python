@@ -84,7 +84,7 @@ print(x)''', opts=['16', '8', '10', '32'], a=0, out=True, why='x: 1 → 2 → 4 
    dict(t='bug', l=2, q='Ten program nigdy się nie kończy (pętla nieskończona). Kliknij linię, którą trzeba poprawić.', code='''n = 5
 while n > 0:
     print(n)
-    n += 1''', line=3, fix='    n -= 1', noerr=True,
+    n += 1''', line=3, fix='    n -= 1', noerr=True, loop=True,
         why='n rośnie zamiast maleć, więc n > 0 jest zawsze prawdą. Trzeba zmniejszać n.'),
    dict(t='fill', l=2, q='Uzupełnij, aby pętla zakończyła się, gdy użytkownik wpisze „stop”', code='''while True:
     s = input()

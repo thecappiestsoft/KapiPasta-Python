@@ -1,10 +1,12 @@
 /* ================= KapiPasta - Python ================= */
 const LS = 'pykapi-v1', LST = 'pykapi-teacher-v1';
-const DEF = { onboarded: false, name: '', cls: '', stage: 1, theme: 'rpg', mode: null, lang: 'pl', sound: true, unlockAll: false, gcfg: null,
-  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
+const DEF = { onboarded: false, name: '', cls: '', stage: 1, theme: 'rpg', mode: null, lang: 'pl', sound: true, ide: 'pycharm', gcfg: null, unl: [],
+  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, awayT: {}, proofs: {}, seenAwayInfo: false, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 let S = Object.assign({}, DEF, lsGet(LS) || {});
+delete S.unlockAll;   // students can no longer unlock chapters themselves – only the teacher's code does
+if (S.gcfg && (S.gcfg.six || (S.gcfg.th && S.gcfg.th.length === 4))) S.gcfg = null;   // old (pre-INF.04) class code format
 if (!S.mode) S.mode = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
 const save = () => { S.lastSeen = Date.now(); lsSet(LS, S); };
 window.S = S;
@@ -26,32 +28,32 @@ const chName = ch => ch.name[S.theme];
 /* ===== progress math ===== */
 function lessonProg(L) { const ts = stageTasks(L); const d = ts.filter(t => S.done[t.id] && S.done[t.id].ok).length; return { d, n: ts.length }; }
 function chapProg(ch) { let d = 0, n = 0; ch.lessons.forEach(L => { const p = lessonProg(L); d += p.d; n += p.n; }); return { d, n, p: n ? d / n : 0 }; }
-function unlocked(ci) { if (ci === 0 || S.unlockAll) return true; if (S.gcfg && (S.gcfg.unlock || []).includes(course()[ci].id)) return true; return chapProg(course()[ci - 1]).p >= 0.5; }
+function unlocked(ci) { if (ci === 0) return true; if ((S.unl || []).includes(course()[ci].id)) return true; return chapProg(course()[ci - 1]).p >= 0.5; }
+const unlockedByTeacher = ci => ci > 0 && (S.unl || []).includes(course()[ci].id);
 const LVT = k => 50 * k * (k + 1);
 function levelOf(xp) { let l = 0; while (xp >= LVT(l + 1)) l++; return { lv: l + 1, cur: xp - LVT(l), need: LVT(l + 1) - LVT(l) }; }
 const lvTitle = lv => W().lv[Math.min(lv - 1, 9)];
-/* ===== grading (scale 1–6) =====
-   Settings (teacher panel, shared with students by a class code):
-     th  = minimum % for grades 2, 3, 4, 5        (default 30 / 50 / 75 / 90)
-     six = 'flawless' → 6 for 100% with every task right on the first try (default)
-           'ff90'     → 6 for 100% with at least 90% of tasks right on the first try
-     rv  = points for a task solved after viewing the solution: 0, 0.5 (default) or 1
-     unlock = chapter ids the teacher unlocked for the class (no need to finish the previous chapter)
-   Stars: 3 = 100% done (+ graduate capybara = grade 6), 2.5 = grade 5, 2 = 4, 1.5 = 3, 1 = 2, 0.5 = started. */
+/* ===== grading (scale 1–6, as in the other KapiPasta apps) =====
+   th = minimum % of tasks for grades 2, 3, 4, 5, 6   (default 30 / 50 / 75 / 90 / 100)
+   rv = points for a task solved after viewing the solution: 0, 0.5 (default) or 1
+   Half stars show the grade: ½★ = 1, ★ = 2, ★½ = 3, ★★ = 4, ★★½ = 5, ★★★ = 6.
+   The graduate capybara 🎓 is a separate mark: every task right on the first try.
+   The teacher's settings travel to students in the unlock code (KAPI-…-G…R…-…). */
 const EPS = 1e-9;
-const GDEF = { th: [30, 50, 75, 90], six: 'flawless', rv: 0.5, unlock: [] };
-const normCfg = c => { c = Object.assign({}, GDEF, c || {}); c.th = (c.th || GDEF.th).map(Number); c.unlock = Array.isArray(c.unlock) ? c.unlock : []; return c; };
+const GDEF = { th: [30, 50, 75, 90, 100], rv: 0.5 };
+const normCfg = c => { c = Object.assign({}, GDEF, c || {}); c.th = (Array.isArray(c.th) && c.th.length === 5 ? c.th : GDEF.th).map(Number); c.rv = [0, 0.5, 1].includes(+c.rv) ? +c.rv : 0.5; return c; };
 const curCfg = () => normCfg(typeof V !== 'undefined' && V.view === 'teacher' && typeof T !== 'undefined' ? T.gcfg : S.gcfg);
+const TPL_N = [8, 16, 24];   // tasks per lesson for stage 1 / 2 / 3
 function gradeOf(done, tasks, agg = false, cfg = curCfg()) {
   const n = tasks.length; if (!n) return null;
   let pts = 0, first = 0, ok = 0, started = false;
   tasks.forEach(t => { const d = done[t.id]; if (!d) return; if (d.ok || d.tries) started = true; if (d.ok) { ok++; pts += d.rv ? cfg.rv : 1; if (d.first && !d.rv) first++; } });
-  const p = pts / n, fr = first / n, full = ok === n && p >= 1 - EPS;
-  const six = full && (cfg.six === 'ff90' ? fr >= .9 - EPS : fr >= 1 - EPS);
+  const p = pts / n, fr = first / n;
   const th = cfg.th.map(x => x / 100);
-  const grade = six ? 6 : p >= th[3] - EPS ? 5 : p >= th[2] - EPS ? 4 : p >= th[1] - EPS ? 3 : p >= th[0] - EPS ? 2 : 1;
-  const stars = full ? 3 : ({ 5: 2.5, 4: 2, 3: 1.5, 2: 1 })[grade] || (p > 0 ? .5 : 0);
-  return { n, ok, pts, p, first, fr, stars, flawless: six, grade, started };
+  let grade = 1; for (let g = 6; g >= 2; g--) if (p >= th[g - 2] - EPS) { grade = g; break; }
+  const stars = ({ 6: 3, 5: 2.5, 4: 2, 3: 1.5, 2: 1 })[grade] || (p > 0 ? .5 : 0);
+  const flawless = ok === n && first === n;
+  return { n, ok, pts, p, first, fr, stars, flawless, grade, started };
 }
 const tasksFor = (L, stage = S.stage) => L.tasks.filter(t => t.l <= stage);
 const chapTasks = (ch, stage = S.stage) => ch.lessons.flatMap(L => tasksFor(L, stage));
@@ -60,17 +62,19 @@ function starsHtml(g, big) {
   if (!g) return '';
   let h = '';
   for (let i = 1; i <= 3; i++) h += `<span class="star ${g.stars >= i ? 'full' : g.stars >= i - .5 ? 'half' : ''}">★</span>`;
-  return `<span class="stars ${big ? 'big' : ''}" title="${Math.round(g.p * 100)}%">${h}${g.flawless ? `<i class="cpy grad" title="${esc(tr('flawless'))}"></i>` : ''}</span>`;
+  const tip = g.n ? tr('starsTip', { g: g.grade, d: g.ok, n: g.n, f: g.first }) : '';
+  return `<span class="stars ${big ? 'big' : ''}" title="${esc(tip)}">${h}${g.flawless ? `<i class="cpy grad" title="${esc(tr('perfectTip'))}"></i>` : ''}</span>`;
 }
-const gradeChip = g => g && g.started ? `<span class="grade g${g.grade}" title="${esc(tr('gname' + g.grade))}">${g.grade}</span>` : '';
+const gradeChip = g => g && g.started ? `<span class="grade g${g.grade}" title="${esc(tr('gname' + g.grade) + (g.n ? ' · ' + tr('chapGradeTip', { g: g.grade, d: g.ok, n: g.n, p: Math.round(g.p * 100) }) : ''))}">${g.grade}</span>` : '';
 const fmtTime = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 const timeOf = (time, tasks) => tasks.reduce((a, t) => a + ((time || {})[t.id] || 0), 0);
 function gradeLegend(cfg = curCfg(), stage = S.stage) {
-  const n = [6, 12, 18][stage - 1], step = cfg.rv === 0.5 ? 2 : 1;
-  const need = pct => Math.ceil(n * pct / 100 * step - EPS) / step;
-  const rows = [[6, 3, true, tr(cfg.six === 'ff90' ? 'lg6b' : 'lg6')], [5, 2.5, false, tr('lgN', { p: cfg.th[3], k: need(cfg.th[3]), n })], [4, 2, false, tr('lgN', { p: cfg.th[2], k: need(cfg.th[2]), n })],
-    [3, 1.5, false, tr('lgN', { p: cfg.th[1], k: need(cfg.th[1]), n })], [2, 1, false, tr('lgN', { p: cfg.th[0], k: need(cfg.th[0]), n })], [1, .5, false, tr('lg1', { p: cfg.th[0], k: need(cfg.th[0]) })]];
-  return `<div class="legend"><b>${tr('scale')}</b> <span class="muted">(${tr('scaleN', { n })})</span><table class="tbl"><tbody>${rows.map(([g, s, f, txt]) => `<tr><td>${gradeChip({ grade: g, started: true })} ${tr('gname' + g)}</td><td>${starsHtml({ stars: g === 6 ? 3 : s, flawless: f, p: 1 })}</td><td class="muted">${txt}</td></tr>`).join('')}</tbody></table><small class="muted">${tr('lgNote', { rv: String(cfg.rv).replace('.', S.lang === 'pl' ? ',' : '.') })} ${tr('lgStars')}</small></div>`;
+  const n = TPL_N[stage - 1], step = cfg.rv === 0.5 ? 2 : 1;
+  const need = pct => String(Math.ceil(n * pct / 100 * step - EPS) / step).replace('.', S.lang === 'pl' ? ',' : '.');
+  const rows = [6, 5, 4, 3, 2].map(g => [g, ({ 6: 3, 5: 2.5, 4: 2, 3: 1.5, 2: 1 })[g], tr('lgN', { p: cfg.th[g - 2], k: need(cfg.th[g - 2]), n })]);
+  rows.push([1, .5, tr('lg1', { p: cfg.th[0], k: need(cfg.th[0]) })]);
+  return `<div class="legend"><b>${tr('scale')}</b> <span class="muted">(${tr('st' + stage)} · ${tr('scaleN', { n })})</span><table class="tbl"><tbody>${rows.map(([g, s, txt]) => `<tr><td>${gradeChip({ grade: g, started: true })} ${tr('gname' + g)}</td><td>${starsHtml({ stars: s, p: 1 })}</td><td class="muted">${txt}</td></tr>`).join('')}
+<tr><td><i class="cpy grad"></i> ${tr('perfect')}</td><td></td><td class="muted">${tr('perfectTip')}</td></tr></tbody></table><small class="muted">${tr('lgNote', { rv: String(cfg.rv).replace('.', S.lang === 'pl' ? ',' : '.') })} ${tr('starsHow')}</small></div>`;
 }
 function statsOf(st) {
   const C = course(); let okCount = 0, first = 0, codeOk = 0, bugOk = 0;
@@ -174,34 +178,40 @@ function codeBlock(code, o = {}) {
   const body = hlines.map((h, i) => `<div class="ln" data-ln="${i}">${h || ' '}</div>`).join('');
   return `<div class="code ${o.cls || ''}">${o.head !== false ? `<div class="code-head">🐍 <span>${esc(o.title || 'main.py')}</span><span class="sp"></span>${o.right || ''}</div>` : ''}<div class="code-body"><div class="gutter">${gut}</div><div class="lines">${body}</div></div></div>`;
 }
-function runWin(title, r, cmdline) {
+const isSyntax = et => et === 'SyntaxError' || et === 'IndentationError' || et === 'TabError';
+function runWin(title, r, cmdline, o = {}) {
   let h = `<span class="cmd">${esc(cmdline || '$ python ' + title)}</span>\n`;
   if (r.loading) h += `<span class="cmd">${tr('running')}</span>`;
+  else if (r.stopped) h += esc(r.disp || '') + `\n<span class="err">■ ${tr('stopped')}</span>\n<span class="fin">Process finished with exit code -1</span>`;
   else {
     h += esc(r.disp !== undefined ? r.disp : (r.out || ''));
     if (r.err) {
-      h += `<span class="err">Traceback (most recent call last):\n${r.line ? `  File "${title}", line ${r.line}\n` : ''}${esc(r.err)}</span>\n`;
+      h += `<div class="errlabel">${isSyntax(r.etype) ? tr('compTalks') : tr('exTalks')}</div>`;
+      h += `<span class="err">${isSyntax(r.etype) ? '' : 'Traceback (most recent call last):\n'}${r.line ? `  File "${title}", line ${r.line}\n` : ''}${esc(r.err)}</span>\n`;
       const hk = 'hint_' + r.etype; const hint = tr(hk);
       if (hint !== hk) h += `<div class="errhint"><i class="cpy"></i> ${hint}</div>`;
       h += `\n<span class="fin">Process finished with exit code 1</span>`;
     } else h += `\n<span class="fin">Process finished with exit code 0</span>`;
   }
-  return `<div class="runwin"><div class="rh">▶ Run: <b>${esc(title)}</b></div><pre>${h}</pre></div>`;
+  const btns = (r.loading && o.stop ? `<button class="btn sm ghost" data-act="runstop" title="Stop">■ Stop</button>` : '') + (!r.loading && o.again ? `<button class="btn sm ghost" data-act="${o.again}" data-a="${o.againArg ?? ''}" title="${tr('runAgain')}">↻</button>` : '');
+  return `<div class="runwin"><div class="rh">▶ Run: <b>${esc(title)}</b><span class="sp" style="flex:1"></span>${btns}</div><pre>${h}</pre></div>`;
 }
 
-/* ===== Python (Pyodide) ===== */
+/* ===== Python (Pyodide in a Web Worker; ?kd=local → local python3 through tools/devserver.py) ===== */
 const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+const LOCAL = /[?&]kd=local\b/.test(location.search);
 const Py = {
-  state: 'idle', mode: null, worker: null, main: null, pending: {}, seq: 0, ready: null,
+  state: 'idle', mode: null, worker: null, main: null, pending: {}, seq: 0, ready: null, busy: 0,
   init() {
     if (this.state === 'ready' || this.state === 'loading') return this.ready;
     this.state = 'loading'; pyBadge();
     this.ready = new Promise((res, rej) => { this._res = res; this._rej = rej; }); this.ready.catch(() => { });
+    if (LOCAL) { this.mode = 'local'; this.state = 'ready'; this._res(); pyBadge(); return this.ready; }
     this.startWorker(); return this.ready;
   },
   startWorker() {
     try {
-      const src = `self.RUNNER=${JSON.stringify(window.RUNNER)};importScripts("${PYO}pyodide.js");let py;const R=(async()=>{py=await loadPyodide({indexURL:"${PYO}"});py.runPython(self.RUNNER);postMessage({t:'ready'})})().catch(e=>postMessage({t:'fail',m:String(e)}));onmessage=async e=>{await R;const d=e.data;try{const f=py.globals.get('_run_json');const r=f(d.code,d.stdin||'',d.setup||'',d.check||'');f.destroy();postMessage({t:'res',id:d.id,r:JSON.parse(r)})}catch(err){postMessage({t:'res',id:d.id,r:{err:String(err),etype:'InternalError',out:'',disp:''}})}};`;
+      const src = `self.RUNNER=${JSON.stringify(window.RUNNER)};importScripts("${PYO}pyodide.js");let py;const R=(async()=>{py=await loadPyodide({indexURL:"${PYO}"});py.runPython(self.RUNNER);postMessage({t:'ready'})})().catch(e=>postMessage({t:'fail',m:String(e)}));onmessage=async e=>{await R;const d=e.data;try{const f=py.globals.get('_run_json');const r=f(d.code,d.stdin||'',d.setup||'',d.check||'',d.files||'');f.destroy();postMessage({t:'res',id:d.id,r:JSON.parse(r)})}catch(err){postMessage({t:'res',id:d.id,r:{err:String(err),etype:'InternalError',out:'',disp:''}})}};`;
       const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       this.worker = w;
       const giveUp = setTimeout(() => { if (this.state !== 'ready') { try { w.terminate(); } catch (e) { } this.worker = null; this.startMain(); } }, 45000);
@@ -222,21 +232,38 @@ const Py = {
     setTimeout(() => { if (this.state === 'loading') this.fail('timeout'); }, 60000);
   },
   fail(e) { if (this.state === 'fail') return; this.state = 'fail'; if (this._rej) this._rej(e); pyBadge(); const ct = curTask(); if (V.view === 'sandbox' || (V.view === 'lesson' && V.phase === 'tasks' && ct && ct.t === 'code')) renderMain(); },
-  async run(code, stdin = '', setup = '', check = '') {
+  // files: { 'helpers.py': '…' } – extra project files (importable); quiet: do not count as the student's run
+  async run(code, stdin = '', setup = '', check = '', files = null, quiet = false) {
     await this.init();
-    S.codeRuns++; save();
-    if (this.mode === 'main') { const f = this.main.globals.get('_run_json'); const r = f(code, stdin, setup, check); f.destroy(); return JSON.parse(r); }
-    return new Promise(res => {
-      const id = ++this.seq;
-      const to = setTimeout(() => { delete this.pending[id]; try { this.worker.terminate(); } catch (e) { } this.worker = null; this.state = 'idle'; this.init(); res({ err: 'TimeoutError: ' + tr('timeout'), etype: 'TimeoutError', out: '', disp: '' }); }, 20000);
-      this.pending[id] = { res, to }; this.worker.postMessage({ id, code, stdin, setup, check });
-    });
+    if (!quiet) { S.codeRuns++; save(); }
+    const fj = files ? JSON.stringify(files) : '';
+    this.busy++; pyBadge();
+    try {
+      if (this.mode === 'local') {
+        const r = await fetch('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, stdin, setup, check, files: fj }) });
+        return await r.json();
+      }
+      if (this.mode === 'main') { const f = this.main.globals.get('_run_json'); const r = f(code, stdin, setup, check, fj); f.destroy(); return JSON.parse(r); }
+      return await new Promise(res => {
+        const id = ++this.seq;
+        const to = setTimeout(() => { delete this.pending[id]; this.restart(); res({ err: 'TimeoutError: ' + tr('timeout'), etype: 'TimeoutError', out: '', disp: '' }); }, 20000);
+        this.pending[id] = { res, to }; this.worker.postMessage({ id, code, stdin, setup, check, files: fj });
+      });
+    } finally { this.busy = Math.max(0, this.busy - 1); pyBadge(); }
+  },
+  restart() { try { this.worker && this.worker.terminate(); } catch (e) { } this.worker = null; this.state = 'idle'; this.init(); },
+  // ■ Stop: kill the running program (the worker is restarted; only possible in worker mode)
+  stop() {
+    if (this.mode !== 'worker' || !Object.keys(this.pending).length) return false;
+    const ps = Object.values(this.pending); this.pending = {};
+    ps.forEach(p => { clearTimeout(p.to); p.res({ err: null, stopped: true, out: '', disp: '' }); });
+    this.restart(); return true;
   }
 };
 function pyBadge() { const e = document.getElementById('pyst'); if (e) e.innerHTML = pyStatus(); }
 function pyStatus() {
   const st = Py.state; const cls = st === 'ready' ? 'ok' : st === 'fail' ? 'bad' : st === 'loading' ? 'load' : '';
-  const txt = st === 'ready' ? tr('pyReady') : st === 'fail' ? 'Python ✖' : st === 'loading' ? tr('pyLoading') : 'Python 3.12';
+  const txt = st === 'ready' ? (Py.busy ? tr('running') : tr('pyReady') + (Py.mode === 'local' ? ' (local)' : '')) : st === 'fail' ? 'Python ✖' : st === 'loading' ? tr('pyLoading') : 'Python 3.12';
   return `<span class="dot ${cls}"></span> 🐍 ${txt}`;
 }
 const norm = s => (s || '').replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')).join('\n').replace(/\n+$/, '');
@@ -255,7 +282,7 @@ const scrollTop = () => { const e = document.querySelector('.editor-scroll'); if
 /* ===== render frame ===== */
 function render() {
   stopAllScenes();
-  document.body.className = `${S.theme} ${S.mode}`;
+  document.body.className = `${S.theme} ${S.mode} ide-${S.ide || 'pycharm'}`;
   document.documentElement.lang = S.lang;
   if (!S.onboarded) { document.getElementById('app').innerHTML = frame(onboardView()); return; }
   document.getElementById('app').innerHTML = frame(mainView());
@@ -270,6 +297,7 @@ function frame(inner) {
  <button class="tb-btn menu-btn" data-act="drawer" aria-label="menu">☰</button>
  <button class="tb-logo" data-act="go" data-a="welcome"><span class="lg"><i class="cpy big"></i></span><span>KapiPasta - Python</span></button>
  <button class="tb-proj" data-act="go" data-a="welcome">📁 ${esc(projName)} ▾</button>
+ ${S.ide === 'vscode' ? `<div class="menubar desk-only">${tr('vscMenu').map(m => `<span>${m}</span>`).join('')}</div><div class="cmdcenter desk-only">🔍 ${esc(projName === 'KapiPasta' ? 'KapiPasta - Python' : projName)}</div>` : ''}
  <span class="tb-sp"></span>
  ${S.onboarded ? `<button class="tb-btn tb-run" data-act="runcur" title="Run">▶</button>` : ''}
  <div class="seg" role="group" aria-label="language"><button class="${S.lang === 'pl' ? 'on' : ''}" data-act="lang" data-a="pl">PL</button><button class="${S.lang === 'en' ? 'on' : ''}" data-act="lang" data-a="en">EN</button></div>
@@ -341,6 +369,7 @@ function mainView() {
 }
 
 /* ===== onboarding ===== */
+const ideChoices = () => ['pycharm', 'vscode'].map(x => `<button class="choice ${(S.ide || 'pycharm') === x ? 'on' : ''}" data-act="setide" data-a="${x}"><span class="ce"><span class="ide-ico ${x}">${x === 'pycharm' ? 'PC' : '</>'}</span></span><b>${tr('ide_' + x)}</b><small>${tr('ide_' + x + 'd')}</small></button>`).join('');
 function onboardView() {
   const st = [1, 2, 3].map(i => `<button class="choice ${S.stage === i ? 'on' : ''}" data-act="setstage" data-a="${i}"><span class="ce">${['🌱', '🚀', '🏆'][i - 1]}</span><b>${tr('st' + i)}</b><small>${tr('st' + i + 'd')}</small></button>`).join('');
   const th = ['rpg', 'space', 'neutral'].map(x => `<button class="choice ${S.theme === x ? 'on' : ''}" data-act="settheme" data-a="${x}"><span class="ce">${{ rpg: '🏰', space: '🚀', neutral: '💻' }[x]}</span><b>${tr('th_' + x)}</b><small>${tr('th_' + x + 'd')}</small></button>`).join('');
@@ -349,6 +378,8 @@ function onboardView() {
 <label class="lbl">${tr('yourClass')}</label><input class="inp" id="ob-cls" maxlength="12" placeholder="${tr('classPh')}" value="${esc(S.cls)}">
 <h3 style="margin-top:16px">${tr('chooseStage')}</h3><div class="choices">${st}</div>
 <h3 style="margin-top:16px">${tr('chooseTheme')}</h3><div class="choices">${th}</div>
+<h3 style="margin-top:16px">${tr('chooseIde')}</h3><div class="choices">${ideChoices()}</div>
+<p class="muted" style="font-size:12.5px;margin-top:14px">👀 ${tr('awayInfo')}</p>
 <div class="row-btns" style="justify-content:space-between;margin-top:18px"><button class="btn ghost" data-act="teacherstart">${tr('teacherLink')}</button><button class="btn pri" data-act="startapp">${tr('start')}</button></div></div></div>`;
 }
 
@@ -391,7 +422,7 @@ function lessonView() {
       const k = L.id + '-ex' + i;
       h += `<h3>🧪 ${tr('example')} ${i + 1}</h3>` + codeBlock(ex.code, { title: `example_${i + 1}.py`, run: 'runex', runArg: i, right: `<button class="btn sm ghost" data-act="tryex" data-a="${i}">✏️</button><button class="btn sm" data-act="runex" data-a="${i}" style="color:#5fb865">▶ Run</button>` });
       if (ex.inp) h += `<div class="muted" style="font-size:12px">⌨️ input: <code>${esc(ex.inp.replace(/\n/g, ' ⏎ '))}</code></div>`;
-      h += `<div id="exout-${i}">${V.ans[k] ? runWin(`example_${i + 1}.py`, V.ans[k]) : ''}</div>`;
+      h += `<div id="exout-${i}">${V.ans[k] ? runWin(`example_${i + 1}.py`, V.ans[k], null, { again: 'runex', againArg: i }) : ''}</div>`;
       h += `<div class="scene-head"><i class="cpy"></i> Kapi Preview</div>` + renderScene(ex.scene, ex);
     });
     h += `<div class="row-btns"><button class="btn pri" data-act="phase" data-a="tasks">${tr('toTasks', { n: ts.length })}</button></div>`;
@@ -401,7 +432,8 @@ function lessonView() {
   if (V.ti >= ts.length || V.ti < 0) V.ti = 0;
   const t = ts[V.ti];
   const dots = ts.map((x, i) => { const d = S.done[x.id]; return `<i class="${d && d.ok ? 'ok' : d && d.tries ? 'fail' : ''} ${i === V.ti ? 'cur' : ''}" data-act="gotask" data-a="${i}" title="${i + 1}"></i>`; }).join('');
-  return `<div class="doc">${head}<div class="tprog">${dots}</div>${taskView(t, ts)}</div>`;
+  const info = S.seenAwayInfo ? '' : `<div class="pybox l">👀 ${tr('awayInfo')} <button class="btn sm" data-act="awayok">OK</button></div>`;
+  return `<div class="doc">${head}${info}<div class="tprog">${dots}</div>${taskView(t, ts)}</div>`;
 }
 function typeChip(t) { return `<span class="chip acc">${{ quiz: '❓', fill: '✍️', bug: '🐞', code: '💻' }[t.t]} ${t.t === 'quiz' && t.out ? tr('t_quiz') : t.t === 'quiz' ? tr('t_quizGen') : tr('t_' + t.t)}</span>`; }
 function seeded(id) { let h = 2166136261; for (const c of id) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return () => { h ^= h << 13; h >>>= 0; h ^= h >> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; }; }
@@ -414,33 +446,33 @@ function taskView(t, ts) {
     if (t.inp) h += `<div class="muted" style="font-size:12px">⌨️ input: <code>${esc(t.inp.replace(/\n/g, ' ⏎ '))}</code></div>`;
     const rnd = seeded(t.id), order = t.opts.map((_, i) => i);
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-    h += `<div class="opts">${order.map((oi, k) => { const cls = A.right && oi === t.a ? 'right' : (A.wrong || []).includes(oi) ? 'wrong' : (done && oi === t.a && !A.right ? 'right' : '');
+    h += `<div class="opts">${order.map((oi, k) => { const cls = A.right && oi === A.pick ? 'right' : (A.wrong || []).includes(oi) ? 'wrong' : (done && !A.right && t.opts[oi] === unseal(t).a ? 'right' : '');
       return `<button class="opt ${cls}" data-act="quiz" data-a="${oi}" ${A.right ? 'disabled' : ''}><span class="lt">${'ABCD'[k]}</span>${esc(t.opts[oi])}</button>`; }).join('')}</div>`;
   } else if (t.t === 'fill') {
     const parts = t.code.split('___'); let html = '';
-    parts.forEach((p, i) => { html += hl(p); if (i < parts.length - 1) { const v = A.vals ? A.vals[i] : ''; const w = Math.max(3, ...t.ans[i].map(a => a.length)) + 1;
+    parts.forEach((p, i) => { html += hl(p); if (i < parts.length - 1) { const v = A.vals ? A.vals[i] : ''; const w = Math.max(3, (t.alen || [])[i] || 3) + 1;
       html += `<input class="blank ${A.res ? (A.res[i] ? 'okb' : 'badb') : ''}" data-blank="${i}" style="width:${w + 1}ch" value="${esc(v || '')}" autocapitalize="off" autocomplete="off" spellcheck="false" ${A.right ? 'disabled' : ''}>`; } });
     const lines = html.split('\n');
     h += `<div class="code"><div class="code-head">🐍 <span>fill.py</span></div><div class="code-body"><div class="gutter">${lines.map((_, i) => `<div>${i + 1}</div>`).join('')}</div><div class="lines">${lines.map(l => `<div class="ln">${l || ' '}</div>`).join('')}</div></div></div>`;
     if (!A.right) h += `<div class="row-btns"><button class="btn pri" data-act="checkfill">${tr('check')}</button>${(S.done[t.id] && S.done[t.id].tries >= 2) ? `<button class="btn ghost" data-act="revealfill">${tr('showAns')}</button>` : ''}</div>`;
   } else if (t.t === 'bug') {
-    if (t.err) h += `<div class="pybox e">${tr('pyTalks')}<br><code>${t.errline ? 'File "bug.py", line ' + t.errline + '<br>' : ''}${esc(t.err)}</code></div>`;
+    if (t.err) h += `<div class="pybox e">${isSyntax(t.etype) ? tr('compTalks') : tr('exTalks')}<br><code>${t.errline ? 'File "bug.py", line ' + t.errline + '<br>' : ''}${esc(t.err)}</code></div>`;
     else h += `<div class="pybox l">${tr('logicBug')}${t.got ? `<br>${tr('prints')} <code>${esc(t.got).replace(/\n/g, ' ⏎ ')}</code>` : ''}</div>`;
     if (t.inp) h += `<div class="muted" style="font-size:12px">⌨️ input: <code>${esc(t.inp.replace(/\n/g, ' ⏎ '))}</code></div>`;
     h += `<div class="muted" style="font-size:13px">${tr('clickLine')}</div>`;
-    h += codeBlock(t.code, { title: 'bug.py', cls: 'bug' }).replace(/<div class="ln" data-ln="(\d+)">/g, (m, n) => `<div class="ln ${A.right && +n === t.line ? 'right' : (A.wrong || []).includes(+n) ? 'wrong' : ''}" data-ln="${n}" data-act="${A.right ? '' : 'bugline'}" data-a="${n}">`);
+    h += codeBlock(t.code, { title: 'bug.py', cls: 'bug' }).replace(/<div class="ln" data-ln="(\d+)">/g, (m, n) => `<div class="ln ${(A.right && +n === A.line) || (done && !A.right && +n === unseal(t).line) ? 'right' : (A.wrong || []).includes(+n) ? 'wrong' : ''}" data-ln="${n}" data-act="${A.right ? '' : 'bugline'}" data-a="${n}">`);
   } else if (t.t === 'code') {
     const draft = S.drafts[t.id] !== undefined ? S.drafts[t.id] : t.start;
     const sample = (t.tests[0] && t.tests[0].i) || '';
     const nl = Math.max(8, draft.split('\n').length + 1);
     h += `<div class="code"><div class="code-head">🐍 <span>solution.py</span><span class="sp"></span><button class="btn sm ghost" data-act="resetcode">${tr('reset')}</button></div><div class="ed-wrap"><div class="gutter" id="edg">${Array.from({ length: nl }, (_, i) => `<div>${i + 1}</div>`).join('')}</div><textarea class="ed" id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" rows="${nl}">${esc(draft)}</textarea></div>${keysBar()}</div>`;
-    if (sample || /input\(/.test(t.sol)) h += `<label class="lbl">⌨️ ${tr('stdin')}</label><textarea class="stdin" id="stdin" placeholder="${esc(tr('stdinPh'))}">${esc(A.stdin !== undefined ? A.stdin : sample)}</textarea>`;
+    if (sample || /input\(/.test(t.start || '') || t.tests.some(x => x.i)) h += `<label class="lbl">⌨️ ${tr('stdin')}</label><textarea class="stdin" id="stdin" placeholder="${esc(tr('stdinPh'))}">${esc(A.stdin !== undefined ? A.stdin : sample)}</textarea>`;
     if (t.setup) h += `<div class="muted" style="font-size:12px">📁 ${(t.setup.match(/open\('([^']+)'/) || [])[1] || ''}</div>`;
     h += `<div class="row-btns"><button class="btn" data-act="runcode" style="color:#5fb865">${tr('run')}</button><button class="btn pri" data-act="checkcode" ${A.busy ? 'disabled' : ''}>${tr('check')}</button>${t.hint ? `<button class="btn ghost" data-act="hint">${tr('hint')}</button>` : ''}${((S.done[t.id] && S.done[t.id].tries >= 2) || Py.state === 'fail' || done) ? `<button class="btn ghost" data-act="showsol">${tr('showSol')}</button>` : ''}</div>`;
     if (A.hint) h += `<div class="pybox l">💡 ${esc(t.hint)}</div>`;
     if (Py.state === 'fail' && !done) h += `<div class="pybox e">${tr('pyFail')}</div>`;
-    if (A.sol) h += `<h3>${tr('solution')}</h3>` + codeBlock(t.sol, { title: 'solution.py' }) + (Py.state === 'fail' && !done ? `<button class="btn ok" data-act="selfok">${tr('selfCheck')}</button>` : '');
-    if (A.run) h += runWin('solution.py', A.run);
+    if (A.sol) h += `<h3>${tr('solution')}</h3>` + codeBlock(unseal(t).sol || '', { title: 'solution.py' }) + (Py.state === 'fail' && !done ? `<button class="btn ok" data-act="selfok">${tr('selfCheck')}</button>` : '');
+    if (A.run) h += runWin('solution.py', A.run, null, { stop: true, again: 'runcode' });
     if (A.tests) h += `<div class="tests">${A.tests.map((r, i) => `<div class="trow ${r.ok ? 'okt' : 'badt'}">${r.ok ? '✅' : '❌'} ${tr('test', { i: i + 1 })} ${r.ok ? tr('testOk') : ''}${r.ok ? '' : `${r.i ? `<pre>${tr('input')}:\n${esc(r.i)}</pre>` : ''}${r.err ? `<pre class="err" style="color:var(--bad)">${esc(r.err)}${r.line ? ` (${tr('lineN', { n: r.line })})` : ''}</pre>${tr('hint_' + r.etype) !== 'hint_' + r.etype ? `<div class="errhint"><i class="cpy"></i> ${tr('hint_' + r.etype)}</div>` : ''}` : r.checkfail ? `<pre>${tr('checkFail')} ${esc(r.checkfail)}</pre>` : `<pre>${tr('expected')}:\n${esc(r.o)}\n${tr('got')}:\n${esc(r.got) || tr('noOut')}</pre>`}`}</div>`).join('')}</div>`;
   }
   if (A.right || (done && A.showDone)) h += feedback(t, A);
@@ -449,7 +481,7 @@ function taskView(t, ts) {
   return h + '</div>';
 }
 function feedback(t, A) {
-  return `<div class="fb good"><div class="big">🎉 ${A.praise || ''} ${A.xp ? `<span class="xpfly">+${A.xp} XP</span>` : ''}</div>${t.why ? `<div><b>${tr('why')}</b> ${t.why}</div>` : ''}${t.t === 'bug' && t.fix ? `<div style="margin-top:6px"><b>${tr('fixIs')}</b> <code>${esc(t.fix)}</code></div>` : ''}
+  return `<div class="fb good"><div class="big">🎉 ${A.praise || ''} ${A.xp ? `<span class="xpfly">+${A.xp} XP</span>` : ''}</div>${unseal(t).why ? `<div><b>${tr('why')}</b> ${unseal(t).why}</div>` : ''}${t.t === 'bug' && unseal(t).fix ? `<div style="margin-top:6px"><b>${tr('fixIs')}</b> <code>${esc(unseal(t).fix)}</code></div>` : ''}
 <div class="row-btns"><button class="btn pri" data-act="nexttask">${V.ti === stageTasks(course()[V.ci].lessons[V.li]).length - 1 ? tr('finish') : tr('next')}</button></div></div>`;
 }
 function keysBar() { return `<div class="keys">${['⇥', ':', '(', ')', '"', '[', ']', '{', '}', '=', '+', '*', '#', '_', '<', '>'].map(k => `<button data-key="${esc(k)}">${esc(k)}</button>`).join('')}</div>`; }
@@ -472,15 +504,48 @@ function finishLesson() {
   renderMain(); scrollTop();
 }
 
-/* ===== sandbox ===== */
-let SB = { code: null, stdin: '', run: null };
+/* ===== sandbox: several files, Run, terminal ===== */
+let SB = { cur: 'main.py', stdin: '', run: null, runFile: 'main.py', term: [], hist: [], hi: 0, adding: false };
+const sbFiles = () => (S.sbFiles && Object.keys(S.sbFiles).length) ? S.sbFiles : (S.sbFiles = { 'main.py': tr('sbHello') });
 function sandboxView() {
-  if (SB.code === null) SB.code = tr('sbHello');
-  const nl = Math.max(14, SB.code.split('\n').length + 2);
-  return `<div class="doc"><div class="crumb"># playground.py</div><h1>🏖️ ${tr('sbTitle')}</h1>
-<div class="code"><div class="code-head">🐍 <span>playground.py</span><span class="sp"></span><button class="btn sm" data-act="sbrun" style="color:#5fb865">${tr('run')}</button></div><div class="ed-wrap"><div class="gutter" id="edg">${Array.from({ length: nl }, (_, i) => `<div>${i + 1}</div>`).join('')}</div><textarea class="ed" id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" rows="${nl}">${esc(SB.code)}</textarea></div>${keysBar()}</div>
+  const F = sbFiles(); if (!F[SB.cur]) SB.cur = Object.keys(F)[0];
+  const code = F[SB.cur], nl = Math.max(14, code.split('\n').length + 2), runF = SB.cur.endsWith('.py') ? SB.cur : 'main.py';
+  const tabs = Object.keys(F).map(f => `<button class="ftab ${f === SB.cur ? 'on' : ''}" data-act="sbfile" data-a="${esc(f)}">${f.endsWith('.py') ? '🐍' : '📄'} ${esc(f)}${f !== 'main.py' ? `<span class="x" data-act="sbdel" data-a="${esc(f)}" title="${tr('delFile')}">✕</span>` : ''}</button>`).join('');
+  const term = SB.term.map(l => `<div><span class="cmd">$ ${esc(l.cmd)}</span>\n${l.html !== undefined ? l.html : esc(l.out || '')}</div>`).join('');
+  return `<div class="doc"><div class="crumb"># ${tr('sbTitle')}</div><h1>🏖️ ${tr('sbTitle')}</h1>
+<div class="code"><div class="ftabs">${tabs}${SB.adding ? `<span class="ftab on"><input class="inp mono" id="sbnew" placeholder="${tr('newFileQ')}" style="height:24px;padding:2px 6px;width:180px"><button class="btn sm" data-act="sbaddok">OK</button></span>` : `<button class="ftab add" data-act="sbnewfile" title="${tr('newFile')}">＋</button>`}</div>
+<div class="code-head">🐍 <span>${esc(SB.cur)}</span><span class="sp"></span><button class="btn sm" data-act="sbrun" style="color:#5fb865">▶ ${esc(runF)}</button></div><div class="ed-wrap"><div class="gutter" id="edg">${Array.from({ length: nl }, (_, i) => `<div>${i + 1}</div>`).join('')}</div><textarea class="ed" id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" rows="${nl}">${esc(code)}</textarea></div>${keysBar()}</div>
 <label class="lbl">⌨️ ${tr('stdin')}</label><textarea class="stdin" id="stdin" placeholder="${esc(tr('stdinPh'))}">${esc(SB.stdin)}</textarea>
-<div class="row-btns"><button class="btn pri" data-act="sbrun">${tr('run')}</button></div>${SB.run ? runWin('playground.py', SB.run) : ''}</div>`;
+<div class="row-btns"><button class="btn pri" data-act="sbrun">${tr('run')}</button><button class="btn ghost" data-act="sbreset">${tr('reset')}</button></div>${SB.run ? runWin(SB.runFile, SB.run, null, { stop: true, again: 'sbrun' }) : ''}
+<div class="runwin term"><div class="rh">⌨ ${tr('terminal')}<span class="sp" style="flex:1"></span><button class="btn sm ghost" data-act="termclear">🧹</button></div><pre id="termout">${term || `<span class="muted">${tr('termHelp')}</span>`}</pre><div class="term-in"><span>$</span><input class="tin mono" id="tin" placeholder="python main.py" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div></div>`;
+}
+function sbSync() { const ed = document.getElementById('ed'); if (ed && V.view === 'sandbox') { sbFiles()[SB.cur] = ed.value; } const si = document.getElementById('stdin'); if (si && V.view === 'sandbox') SB.stdin = si.value; save(); }
+async function sbRun(file) {
+  sbSync(); const F = sbFiles(); file = file || (SB.cur.endsWith('.py') ? SB.cur : 'main.py');
+  if (!F[file]) return;
+  SB.runFile = file; SB.run = { loading: true }; renderMain();
+  try { SB.run = await Py.run(F[file], SB.stdin, '', '', F); S.sbRuns++; checkBadges(); save(); } catch (e) { SB.run = { err: tr('pyFail'), etype: '', disp: '' }; }
+  renderMain(); return SB.run;
+}
+async function termRun(cmd) {
+  cmd = cmd.trim(); if (!cmd) return;
+  SB.hist.push(cmd); SB.hi = SB.hist.length; sbSync();
+  const F = sbFiles(), argv = cmd.split(/\s+/), line = { cmd, out: '' };
+  if (argv[0] === 'clear' || argv[0] === 'cls') { SB.term = []; renderMain(); return; }
+  SB.term.push(line);
+  if (/^(python3?|py)$/.test(argv[0])) {
+    const f = argv[1];
+    if (!f) line.out = tr('termNoRepl');
+    else if (!F[f]) line.out = `python: can't open file '${f}': [Errno 2] No such file or directory`;
+    else { line.out = tr('running'); renderMain(); const r = await Py.run(F[f], SB.stdin, '', '', F); line.html = esc(r.disp || '') + (r.stopped ? `<span class="err">■ ${tr('stopped')}</span>` : r.err ? `<span class="err">${r.line ? `  File "${esc(f)}", line ${r.line}\n` : ''}${esc(r.err)}</span>` : ''); }
+  } else if (argv[0] === 'ls' || argv[0] === 'dir') line.out = Object.keys(F).join('  ');
+  else if (argv[0] === 'cat' || argv[0] === 'type') line.out = F[argv[1]] !== undefined ? F[argv[1]] : `cat: ${argv[1] || ''}: No such file or directory`;
+  else if (argv[0] === 'pip' || argv[0] === 'pip3') line.out = tr('termPip');
+  else if (argv[0] === 'help') line.out = tr('termHelp');
+  else line.out = tr('termUnknown', { c: argv[0] });
+  renderMain();
+  const o = document.getElementById('termout'); if (o) o.scrollTop = o.scrollHeight;
+  const ti = document.getElementById('tin'); if (ti) ti.focus();
 }
 
 /* ===== profile ===== */
@@ -508,12 +573,13 @@ function confirmBox(msg, onYes) { modal(`<div class="mb">${capy({ size: 80, mood
 let SETTAB = 'look';
 function settingsModal() {
   const sec = {
-    look: `<h3>${tr('chooseTheme')}</h3><div class="choices">${['rpg', 'space', 'neutral'].map(x => `<button class="choice ${S.theme === x ? 'on' : ''}" data-act="settheme" data-a="${x}"><span class="ce">${{ rpg: '🏰', space: '🚀', neutral: '💻' }[x]}</span><b>${tr('th_' + x)}</b><small>${tr('th_' + x + 'd')}</small></button>`).join('')}</div>
+    look: `<h3>${tr('chooseIde')}</h3><div class="choices">${ideChoices()}</div><h3 style="margin-top:14px">${tr('chooseTheme')}</h3><div class="choices">${['rpg', 'space', 'neutral'].map(x => `<button class="choice ${S.theme === x ? 'on' : ''}" data-act="settheme" data-a="${x}"><span class="ce">${{ rpg: '🏰', space: '🚀', neutral: '💻' }[x]}</span><b>${tr('th_' + x)}</b><small>${tr('th_' + x + 'd')}</small></button>`).join('')}</div>
       <div class="switch"><span>${tr('sound')}</span><input type="checkbox" data-set="sound" ${S.sound ? 'checked' : ''}></div>`,
     learn: `<label class="lbl">${tr('yourName')}</label><input class="inp" data-set="name" value="${esc(S.name)}" maxlength="30"><label class="lbl">${tr('yourClass')}</label><input class="inp" data-set="cls" value="${esc(S.cls)}" maxlength="12">
       <h3 style="margin-top:14px">${tr('chooseStage')}</h3><div class="choices">${[1, 2, 3].map(i => `<button class="choice ${S.stage === i ? 'on' : ''}" data-act="setstage" data-a="${i}"><span class="ce">${['🌱', '🚀', '🏆'][i - 1]}</span><b>${tr('st' + i)}</b><small>${tr('st' + i + 'd')}</small></button>`).join('')}</div>
-      <div class="switch"><span>${tr('unlockAll')}</span><input type="checkbox" data-set="unlockAll" ${S.unlockAll ? 'checked' : ''}></div>`,
-    prog: `<h3>🏫 ${tr('clsCode')}</h3><p class="muted">${tr('clsCodeD')}</p><div class="row-btns"><input class="inp" id="clscode" placeholder="KAPICFG…" style="flex:1"><button class="btn pri" data-act="clsapply">${tr('load')}</button>${S.gcfg ? `<button class="btn ghost" data-act="clsreset">${tr('clsReset')}</button>` : ''}</div>${gradeLegend()}
+      `,
+    prog: `<h3>🔓 ${tr('unlockCode')}</h3><p class="muted">${tr('unlockCodeD')}</p><div class="row-btns"><input class="inp mono" id="unlcode" placeholder="KAPI-…" style="flex:1"><button class="btn pri" data-act="unlockcode">${tr('apply')}</button></div>
+      ${(S.unl || []).length ? `<p>✅ ${tr('unlockNow')}: ${course().filter(ch => S.unl.includes(ch.id)).map(ch => ch.icon[S.theme] + ' ' + esc(chName(ch))).join(', ')}</p>` : ''}${S.gcfg ? `<p class="muted">📝 ${tr('gradesFromCode', { list: normCfg(S.gcfg).th.map((x, i) => (i + 2) + ': ' + x + '%').join(', ') })}</p>` : ''}${gradeLegend()}
       <div class="row-btns"><button class="btn pri" data-act="progress">💾 ${tr('progress')}</button></div><div class="row-btns"><button class="btn" style="color:var(--bad)" data-act="resetall">🗑️ ${tr('resetProg')}</button></div>`
   };
   modal(`<div class="mh">⚙️ ${tr('settings')}<button class="btn sm ghost" data-act="close">✕</button></div><div class="settings"><nav>${[['look', '🎨 ' + tr('look')], ['learn', '🎓 ' + tr('chooseStage')], ['prog', '💾 ' + tr('progress')]].map(([k, n]) => `<button class="${SETTAB === k ? 'on' : ''}" data-act="settab" data-a="${k}">${n}</button>`).join('')}</nav><section>${sec[SETTAB]}</section></div><div class="mf"><button class="btn pri" data-act="close">${tr('close')}</button></div>`, 'wide');
@@ -539,7 +605,9 @@ document.addEventListener('click', async e => {
     case 'settab': SETTAB = a; settingsModal(); break;
     case 'setstage': S.stage = +a; save(); if (S.onboarded) { settingsModal(); render(); } else render(); break;
     case 'settheme': S.theme = a; save(); render(); if (S.onboarded && document.getElementById('ov')) settingsModal(); break;
-    case 'startapp': S.name = (document.getElementById('ob-name').value || '').trim() || 'Kapi'; S.cls = (document.getElementById('ob-cls').value || '').trim(); S.onboarded = true; S.created = Date.now(); touchStreak(); save(); confetti(); render(); kapiSay(tr('hello', { name: esc(S.name) }) + ' <i class="cpy"></i>'); break;
+    case 'startapp': S.name = (document.getElementById('ob-name').value || '').trim() || 'Kapi'; S.cls = (document.getElementById('ob-cls').value || '').trim(); S.onboarded = true; S.created = Date.now(); touchStreak(); save(); confetti(); render(); kapiSay(tr('hello', { name: esc(S.name) }) + ' <i class="cpy"></i>');
+      if (S.pendingUnlock) { const pu = S.pendingUnlock; delete S.pendingUnlock; setTimeout(() => { if (applyUnlock(pu)) render(); }, 800); }
+      break;
     case 'teacherstart': S.onboarded = true; save(); openTeacher(); break;
     case 'fold': V.open[a] = !V.open[a]; document.getElementById('proj').innerHTML = treeHtml(); break;
     case 'locked': beep('bad'); kapiSay('🔒 ' + tr('locked'), 'sad'); break;
@@ -554,13 +622,25 @@ document.addEventListener('click', async e => {
       if (V.view !== 'lesson') { go('sandbox'); return; }
       const L = C[V.ci].lessons[V.li]; const exs = L.ex.filter(x => !x.lvl || x.lvl <= S.stage); const i = act === 'runcur' ? 0 : +a; const ex = exs[i]; if (!ex) return;
       const k = L.id + '-ex' + i; V.ans[k] = ex.err ? { disp: ex.out ? ex.out + '\n' : '', err: ex.err, line: ex.errline, etype: ex.etype } : { disp: ex.out + (ex.out ? '\n' : '') };
-      document.getElementById('exout-' + i).innerHTML = runWin(`example_${i + 1}.py`, V.ans[k]); beep('click');
-      if (ex.rnd && Py.state === 'ready') { const r = await Py.run(ex.code, ex.inp || ''); V.ans[k] = r; document.getElementById('exout-' + i).innerHTML = runWin(`example_${i + 1}.py`, r); }
+      const box = () => document.getElementById('exout-' + i), opt = { again: 'runex', againArg: i, stop: true };
+      if (Py.state === 'fail') { V.ans[k].recorded = true; if (box()) box().innerHTML = runWin(`example_${i + 1}.py`, V.ans[k], null, opt); beep('click'); break; }
+      // ▶ Run live: really execute the example (the recorded output is shown only if Python is unavailable)
+      if (box()) box().innerHTML = runWin(`example_${i + 1}.py`, { loading: true }, null, opt); beep('click');
+      try { const r = await Py.run(ex.code, ex.inp || '', '', '', null, true); V.ans[k] = r; } catch (err) { V.ans[k].recorded = true; }
+      if (box()) box().innerHTML = runWin(`example_${i + 1}.py`, V.ans[k], null, opt);
       break; }
-    case 'tryex': { const L = C[V.ci].lessons[V.li]; const ex = L.ex.filter(x => !x.lvl || x.lvl <= S.stage)[+a]; SB.code = ex.code; SB.stdin = ex.inp || ''; SB.run = null; go('sandbox'); break; }
+    case 'tryex': { const L = C[V.ci].lessons[V.li]; const ex = L.ex.filter(x => !x.lvl || x.lvl <= S.stage)[+a]; S.sbFiles = { 'main.py': ex.code }; SB.cur = 'main.py'; SB.stdin = ex.inp || ''; SB.run = null; save(); go('sandbox'); break; }
+    case 'sbfile': sbSync(); SB.cur = a; renderMain(); break;
+    case 'sbnewfile': sbSync(); SB.adding = true; renderMain(); setTimeout(() => { const x = document.getElementById('sbnew'); if (x) x.focus(); }, 30); break;
+    case 'sbaddok': { let n = (document.getElementById('sbnew').value || '').trim(); SB.adding = false; if (n) { if (!/\.\w+$/.test(n)) n += '.py'; if (/^[\w\-./]+$/.test(n) && !sbFiles()[n]) { sbFiles()[n] = ''; SB.cur = n; save(); } else toast('⚠️ ' + tr('badName')); } renderMain(); break; }
+    case 'sbdel': e.stopPropagation(); confirmBox(tr('delFileQ', { f: esc(a) }), () => { delete sbFiles()[a]; if (SB.cur === a) SB.cur = 'main.py'; save(); renderMain(); }); break;
+    case 'sbreset': confirmBox(tr('sbResetQ'), () => { S.sbFiles = null; SB.cur = 'main.py'; SB.run = null; save(); renderMain(); }); break;
+    case 'termclear': SB.term = []; renderMain(); break;
+    case 'runstop': Py.stop(); break;
+    case 'awayok': S.seenAwayInfo = true; save(); renderMain(); break;
     case 'quiz': quizAnswer(+a); break;
     case 'checkfill': fillCheck(); break;
-    case 'revealfill': { const t = curTask(); reveal(t); const A = V.ans[t.id]; A.vals = t.ans.map(x => x[0]); A.res = null; renderMain(); break; }
+    case 'revealfill': { const t = curTask(); reveal(t); const A = V.ans[t.id]; A.vals = (unseal(t).ans || []).slice(); A.res = null; renderMain(); break; }
     case 'bugline': bugAnswer(+a); break;
     case 'runcode': codeRun(); break;
     case 'checkcode': codeCheck(); break;
@@ -576,8 +656,8 @@ document.addEventListener('click', async e => {
     case 'dl': downloadProgress(); break;
     case 'pickfile': document.getElementById(a).click(); break;
     case 'impcode': importStudentText(document.getElementById('impta').value); break;
-    case 'clsapply': { try { const o = await decodeCfg(document.getElementById('clscode').value); S.gcfg = normCfg(o.cfg); save(); toast('✔ ' + tr('clsOk')); if (S.gcfg.unlock.length) setTimeout(() => toast('🔓 ' + tr('clsUnl', { n: S.gcfg.unlock.length })), 600); settingsModal(); render(); } catch (e) { toast('⚠️ ' + tr('badCode')); } break; }
-    case 'clsreset': S.gcfg = null; save(); settingsModal(); render(); break;
+    case 'unlockcode': if (applyUnlock(document.getElementById('unlcode').value)) { settingsModal(); render(); } break;
+    case 'setide': S.ide = a; save(); render(); if (document.getElementById('ov')) settingsModal(); break;
     default: if (typeof teacherAct === 'function') teacherAct(act, a, el);
   }
 });
@@ -591,8 +671,9 @@ document.addEventListener('input', e => {
   if (e.target.id === 'ob-name') S.name = e.target.value;
   if (e.target.id === 'ob-cls') S.cls = e.target.value;
   if (e.target.id === 'ed') {
+    autoDedent(e.target, e);
     const v = e.target.value;
-    if (V.view === 'sandbox') SB.code = v; else { const t = curTask(); if (t) { S.drafts[t.id] = v; saveSoon(); } }
+    if (V.view === 'sandbox') { sbFiles()[SB.cur] = v; saveSoon(); } else { const t = curTask(); if (t) { S.drafts[t.id] = v; saveSoon(); } }
     const g = document.getElementById('edg'); const n = Math.max(8, v.split('\n').length + 1);
     if (g && g.children.length !== n) g.innerHTML = Array.from({ length: n }, (_, i) => `<div>${i + 1}</div>`).join(''); e.target.rows = n;
   }
@@ -608,11 +689,32 @@ document.addEventListener('keydown', e => {
       let ind = (line.match(/^\s*/) || [''])[0]; if (/:\s*$/.test(line)) ind += '    ';
       e.preventDefault(); insertAt(ed, '\n' + ind);
     } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); V.view === 'sandbox' ? sbRun() : codeRun(); }
+    else if (e.key === 'Backspace' && ed.selectionStart === ed.selectionEnd) {
+      // Backspace inside the indentation removes a whole level (4 spaces)
+      const pos = ed.selectionStart, ls = ed.value.lastIndexOf('\n', pos - 1) + 1, pre = ed.value.slice(ls, pos);
+      if (pre.length >= 4 && /^ +$/.test(pre)) { e.preventDefault(); const cut = pre.length % 4 || 4; ed.setRangeText('', pos - cut, pos, 'end'); ed.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
   }
+  if (e.target.id === 'tin') {
+    if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value; e.target.value = ''; termRun(v); }
+    else if (e.key === 'ArrowUp' && SB.hist.length) { e.preventDefault(); SB.hi = Math.max(0, SB.hi - 1); e.target.value = SB.hist[SB.hi] || ''; }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); SB.hi = Math.min(SB.hist.length, SB.hi + 1); e.target.value = SB.hist[SB.hi] || ''; }
+  }
+  if (e.target.id === 'sbnew' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-act="sbaddok"]').click(); }
+  if (e.key === 'F5' && S.onboarded) { e.preventDefault(); if (V.view === 'sandbox') sbRun(); else if (V.view === 'lesson' && document.getElementById('ed')) codeRun(); else { const r = document.querySelector('[data-act="runcur"]'); if (r) r.click(); } }
   if (e.target.classList && e.target.classList.contains('blank') && e.key === 'Enter') { e.preventDefault(); fillCheck(); }
   if (e.key === 'Escape') closeModal();
 });
 let saveT; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 500); };
+// typing the ':' of else / elif / except / finally moves the line back to the level of its if / try
+function autoDedent(ed, e) {
+  if (!e || e.data !== ':') return;
+  const pos = ed.selectionStart, v = ed.value, ls = v.lastIndexOf('\n', pos - 1) + 1, le = v.indexOf('\n', pos), line = v.slice(ls, le < 0 ? v.length : le);
+  const m = line.match(/^( +)(else|elif\b.*|except\b.*|finally)\s*:\s*$/); if (!m) return;
+  const prev = v.slice(0, ls).split('\n').reverse().find(l => l.trim()); if (!prev) return;
+  const pi = (prev.match(/^ */) || [''])[0].length;
+  if (m[1].length > 0 && m[1].length >= pi && !/:\s*$/.test(prev)) { ed.setRangeText('', ls, ls + 4, 'preserve'); ed.selectionStart = ed.selectionEnd = pos - 4; }
+}
 function insertAt(ed, s) { const a = ed.selectionStart, b = ed.selectionEnd; ed.setRangeText(s, a, b, 'end'); ed.dispatchEvent(new Event('input', { bubbles: true })); ed.focus(); }
 function curTask() { if (V.view !== 'lesson') return null; return stageTasks(course()[V.ci].lessons[V.li])[V.ti]; }
 function scrollToTask() { const t = document.querySelector('.task'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -635,6 +737,7 @@ function goAway() {
   if (AWAY.on || !S.onboarded || V.view === 'teacher') return;
   AWAY.on = true; AWAY.since = Date.now();
   AWAY.ctx = V.view === 'lesson' ? course()[V.ci].lessons[V.li].id : null;
+  AWAY.task = TT.id;
   if (TT.id && TT.start) { ttFlush(); TT.start = 0; }
 }
 function comeBack() {
@@ -644,8 +747,9 @@ function comeBack() {
   if (sec < 2) return;
   S.away.n++; S.away.sec += sec;
   if (AWAY.ctx) { const a = S.awayL[AWAY.ctx] || (S.awayL[AWAY.ctx] = { n: 0, sec: 0 }); a.n++; a.sec = Math.round(a.sec + sec); }
+  if (AWAY.task) { S.awayT = S.awayT || {}; const a = S.awayT[AWAY.task] || (S.awayT[AWAY.task] = { n: 0, sec: 0 }); a.n++; a.sec = Math.round(a.sec + sec); }
   save();
-  if (AWAY.ctx && V.view === 'lesson' && V.phase === 'tasks') kapiSay(tr('awayMsg', { t: fmtTime(sec) }), 'think');
+  if (AWAY.ctx && V.view === 'lesson' && V.phase === 'tasks') kapiSay(tr('awayNote', { n: S.away.n }) + ` (${fmtTime(sec)})`, 'think');
 }
 document.addEventListener('visibilitychange', () => document.hidden ? goAway() : comeBack());
 window.addEventListener('blur', goAway);
@@ -656,23 +760,23 @@ function afterRender() { ttSync(); }
 
 /* ===== answer handlers ===== */
 function good(t, A) { if (TT.id === t.id) ttStop(); A.xp = award(t); A.right = true; A.praise = pick(tr('correct')); kapiSay(`<b>${A.praise}</b>${A.xp ? ` +${A.xp} XP` : ''}`, 'happy'); if (A.xp) confetti(25); }
-function bad(t, A, msg) { fail(t); A.badMsg = msg || pick(tr('wrong')); kapiSay(A.badMsg + (t.why && (S.done[t.id].tries >= 2) ? '<br><small>' + t.why + '</small>' : ''), 'sad'); }
+function bad(t, A, msg) { fail(t); A.badMsg = msg || pick(tr('wrong')); kapiSay(A.badMsg + (S.done[t.id].tries >= 2 && t.t !== 'quiz' && t.t !== 'bug' && unseal(t).why ? '<br><small>' + unseal(t).why + '</small>' : ''), 'sad'); }
 function quizAnswer(oi) {
   const t = curTask(), A = V.ans[t.id];
-  if (oi === t.a) { A.badMsg = null; good(t, A); } else { A.wrong = (A.wrong || []).concat(oi); bad(t, A); }
+  if (isQuizRight(t, t.opts[oi])) { A.badMsg = null; A.pick = oi; good(t, A); } else { A.wrong = (A.wrong || []).concat(oi); bad(t, A); }
   renderMain();
 }
 const nrm = s => (s || '').replace(/\s+/g, '').replace(/'/g, '"');
 function fillCheck() {
   const t = curTask(), A = V.ans[t.id];
   document.querySelectorAll('.blank').forEach(b => { A.vals = A.vals || []; A.vals[+b.dataset.blank] = b.value; });
-  A.res = t.ans.map((acc, i) => acc.some(x => nrm(x) === nrm((A.vals || [])[i])));
+  A.res = t.ansh.map((h, i) => isBlankRight(t, i, (A.vals || [])[i]));
   if (A.res.every(Boolean)) { A.badMsg = null; good(t, A); } else bad(t, A);
   renderMain();
 }
 function bugAnswer(n) {
   const t = curTask(), A = V.ans[t.id];
-  if (n === t.line) { A.badMsg = null; good(t, A); } else { A.wrong = (A.wrong || []).concat(n); bad(t, A); }
+  if (isLineRight(t, n)) { A.badMsg = null; A.line = n; good(t, A); } else { A.wrong = (A.wrong || []).concat(n); bad(t, A); }
   renderMain();
 }
 async function codeRun() {
@@ -694,17 +798,10 @@ async function codeCheck() {
       res.push({ ok, i: tc.i, o: tc.o, got: norm(r.out), err: r.err, etype: r.etype, line: r.line, checkfail: r.checkfail });
     }
     A.tests = res; A.run = null; A.busy = false;
-    if (res.every(x => x.ok)) { A.badMsg = null; good(t, A); A.praise = tr('allOk') + ' ' + A.praise; } else bad(t, A);
+    if (res.every(x => x.ok)) { A.badMsg = null; S.proofs = S.proofs || {}; S.proofs[t.id] = code; good(t, A); A.praise = tr('allOk') + ' ' + A.praise; } else bad(t, A);
   } catch (e) { A.busy = false; A.run = null; }
   renderMain();
 }
-async function sbRun() {
-  const ed = document.getElementById('ed'); if (ed) SB.code = ed.value; const si = document.getElementById('stdin'); if (si) SB.stdin = si.value;
-  SB.run = { loading: true }; renderMain();
-  try { SB.run = await Py.run(SB.code, SB.stdin); S.sbRuns++; checkBadges(); save(); } catch (e) { SB.run = { err: tr('pyFail'), etype: '', disp: '' }; }
-  renderMain();
-}
-
 /* ===== progress encode / decode ===== */
 const SALT = 'CappySoft.pl/PyKapi#2026';
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, '0'); }
@@ -715,7 +812,8 @@ async function zip(b, mode) { const st = mode === 'c' ? new CompressionStream('d
 function payload() {
   const done = {}; for (const id in S.done) { const d = S.done[id]; done[id] = [d.ok ? 1 : 0, d.first ? 1 : 0, d.tries || 0, d.rv ? 1 : 0]; }
   const time = {}; for (const id in S.time) time[id] = Math.round(S.time[id]);
-  return { app: 'pykapi', v: 1, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
+  const proof = {}; for (const id in (S.proofs || {})) if (S.done[id] && S.done[id].ok) proof[id] = S.proofs[id];
+  return { app: 'pykapi', v: 2, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, awayT: S.awayT || {}, proof, ide: S.ide, theme: S.theme, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
 }
 async function encodeProgress(obj) {
   const json = JSON.stringify(obj); const sum = fnv(SALT + json); let bytes = new TextEncoder().encode(json); let fl = 'p';
@@ -728,8 +826,41 @@ async function decodeProgress(text) {
   const json = new TextDecoder().decode(bytes); if (fnv(SALT + json) !== m[2]) throw new Error('sum');
   const o = JSON.parse(json); if (o.app !== 'pykapi') throw new Error('app'); return o;
 }
-async function encodeCfg(cfg) { return 'KAPICFG.' + (await encodeProgress({ app: 'pykapi', kind: 'cfg', cfg: normCfg(cfg) })).slice(8); }
-async function decodeCfg(text) { const o = await decodeProgress(String(text).replace(/KAPICFG\./, 'PYKAPI1.')); if (o.kind !== 'cfg') throw new Error('kind'); return o; }
+/* ===== unlock code: KAPI-<chapter mask>[-G<5 × 3-digit thresholds>R<0|5|1>]-<checksum> =====
+   Short enough to write on the board; also works as a link: …#unlock-kapi-… */
+function makeUnlockCode(ids, cfg) {
+  const C = course(); let mask = 0;
+  C.forEach((ch, i) => { if (ids.includes(ch.id)) mask += 2 ** i; });
+  const c = normCfg(cfg), def = JSON.stringify(c.th) === JSON.stringify(GDEF.th) && c.rv === GDEF.rv;
+  const body = 'KAPI-' + mask.toString(36).toUpperCase() + (def ? '' : '-G' + c.th.map(x => String(x).padStart(3, '0')).join('') + 'R' + ({ 0: '0', 0.5: '5', 1: '1' })[c.rv]);
+  return body + '-' + parseInt(fnv(SALT + body), 16).toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}
+function parseUnlockCode(text) {
+  let s = String(text || '').trim().toUpperCase().replace(/\s+/g, '');
+  const h = s.indexOf('#UNLOCK-'); if (h >= 0) s = s.slice(h + 8);
+  const m = s.match(/^(KAPI-([0-9A-Z]+)(?:-G(\d{15})R([051]))?)-([0-9A-Z]{4})$/);
+  if (!m || parseInt(fnv(SALT + m[1]), 16).toString(36).toUpperCase().padStart(4, '0').slice(-4) !== m[5]) return null;
+  const mask = parseInt(m[2], 36), ids = course().filter((ch, i) => i > 0 && Math.floor(mask / 2 ** i) % 2 === 1).map(ch => ch.id);
+  const cfg = m[3] ? { th: m[3].match(/\d{3}/g).map(Number), rv: ({ 0: 0, 5: 0.5, 1: 1 })[m[4]] } : null;
+  return { ids, cfg };
+}
+function applyUnlock(text) {
+  const r = parseUnlockCode(text);
+  if (!r) { toast('⚠️ ' + tr('unlockBad')); beep('bad'); return false; }
+  S.unl = r.ids; S.gcfg = r.cfg; save();   // a new code always replaces the previous one
+  const names = course().filter(ch => r.ids.includes(ch.id)).map(ch => chName(ch));
+  toast(names.length ? '🔓 ' + tr('unlockOk', { list: esc(names.join(', ')) }) : '🔒 ' + tr('unlockNone'), 4000);
+  if (r.cfg) setTimeout(() => toast('📝 ' + tr('gradesFromCode', { list: r.cfg.th.map((x, i) => (i + 2) + ': ' + x + '%').join(', ') }), 4000), 700);
+  beep('ok'); return true;
+}
+function checkUnlockHash() {
+  const h = decodeURIComponent(location.hash || '');
+  if (!/^#unlock-kapi-/i.test(h)) return;
+  if (!S.onboarded) { S.pendingUnlock = h; return; }
+  if (applyUnlock(h)) render();
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+}
+window.addEventListener('hashchange', checkUnlockHash);
 let DL = null;
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 const canSave = () => !!DL || !IN_CLAUDE;
@@ -767,10 +898,10 @@ async function importStudentText(text) {
   let o; try { o = await decodeProgress(text); if (o.kind === 'cfg') throw 0; } catch (e) { toast('⚠️ ' + tr('badCode')); return; }
   confirmBox(tr('impQ', { name: esc(o.name), xp: o.xp }), () => {
     const done = {}; for (const id in o.done) { const d = o.done[id]; done[id] = { ok: d[0], first: d[1], tries: d[2], rv: d[3] || 0 }; }
-    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, onboarded: true });
+    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, awayT: o.awayT || {}, proofs: o.proof || {}, onboarded: true });
     S.badges = {}; (o.badges || []).forEach(b => S.badges[b] = Date.now()); S.streak = { last: todayStr(), n: o.streak || 1 };
     save(); render(); confetti(); toast('✔ ' + tr('impOk'));
   });
 }
 
-window.addEventListener('DOMContentLoaded', () => { render(); });
+window.addEventListener('DOMContentLoaded', () => { render(); checkUnlockHash(); });

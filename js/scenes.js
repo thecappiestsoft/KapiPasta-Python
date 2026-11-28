@@ -1,6 +1,6 @@
 /* ===== Kapibara + sceny ===== */
 const HATS = {
-  rpg: '<g transform="translate(78,2)"><path d="M2 26 L16 -6 L30 26 Z" fill="#6b4bd6"/><ellipse cx="16" cy="26" rx="18" ry="4" fill="#5a3cc0"/><text x="12" y="16" font-size="9" fill="#ffd34d">★</text></g>',
+  rpg: '<g><path d="M86 10 q-8 -9 -22 -5 q-7 3 -10 10 q8 -5 15 -3 q8 2 14 3 z" fill="#d6453d"/><path d="M84 9 q-6 -5 -15 -3 q-5 2 -7 6 q6 -3 12 -2 z" fill="#f06a5f"/><path d="M66 31 Q66 9 93 9 Q120 9 121 31 Z" fill="#c3ccd6" stroke="#6f7b88" stroke-width="1.5"/><path d="M93 9 L93 29" stroke="#e0b13a" stroke-width="3"/><path d="M72 22 Q76 14 88 12" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".7"/><path d="M98 10 Q116 9 125 22 L121 27 Q112 17 98 16 Z" fill="#aab4bf" stroke="#a8801f" stroke-width="1.4"/><path d="M104 15 h9 M106 18 h9" stroke="#56606b" stroke-width="1.4" stroke-linecap="round"/><circle cx="100" cy="13" r="1.6" fill="#ffd34d"/><rect x="63" y="28" width="60" height="6" rx="3" fill="#e0b13a" stroke="#a8801f" stroke-width="1.2"/><circle cx="95" cy="31" r="1.2" fill="#fff3c4"/><circle cx="108" cy="31" r="1.2" fill="#fff3c4"/><circle cx="118" cy="31" r="1.2" fill="#fff3c4"/><circle cx="79" cy="24" r="8.5" fill="#a8801f"/><circle cx="79" cy="24" r="7.3" fill="#e0b13a"/><ellipse cx="79" cy="24" rx="6" ry="5.2" fill="#7a4f31"/><ellipse cx="79" cy="25" rx="3.2" ry="2.8" fill="#5d3a22"/></g>',
   space: '<g><circle cx="92" cy="44" r="29" fill="rgba(170,220,255,.25)" stroke="#bfe6ff" stroke-width="2.5"/><path d="M76 28 q8 -8 18 -6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/><rect x="74" y="70" width="36" height="6" rx="3" fill="#9fb3d9"/></g>',
   neutral: '<g transform="translate(80,10)"><circle cx="11" cy="12" r="10" fill="#ffa62b"/><circle cx="8" cy="9" r="2.5" fill="#ffd08a"/><path d="M11 2 q4 -6 10 -3 q-4 5 -10 3" fill="#4caf50"/></g>'
 };
@@ -14,7 +14,7 @@ function capy(o = {}) {
     : '<path d="M108 56 q4 4 8 0" stroke="#5a3a24" stroke-width="1.6" fill="none"/>';
   const item = o.item ? `<text x="112" y="80" font-size="20">${o.item}</text>` : '';
   const hatSvg = (hat === 'space') ? '' : (HATS[hat] || '');
-  return `<svg class="capy ${o.cls || ''}" viewBox="0 0 130 100" width="${o.size || 110}" aria-hidden="true">
+  return `<svg class="capy ${o.cls || ''}" viewBox="${hat === 'rpg' ? '0 -10 130 110' : '0 0 130 100'}" width="${o.size || 110}" aria-hidden="true">
 <ellipse cx="62" cy="93" rx="44" ry="5" fill="rgba(0,0,0,.15)"/>
 <rect x="30" y="68" width="11" height="24" rx="5" fill="#8a5c3b"/><rect x="47" y="70" width="11" height="22" rx="5" fill="#7a4f31"/>
 <rect x="76" y="68" width="11" height="24" rx="5" fill="#8a5c3b"/><rect x="90" y="70" width="10" height="21" rx="5" fill="#7a4f31"/>

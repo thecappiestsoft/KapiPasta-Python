@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- KapiPasta - Python: Kapi the capybara on a Python-coloured background (blue #3776AB → yellow #FFD43B) -->
+  <defs><linearGradient id="py" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a8fd0"/><stop offset=".52" stop-color="#2f6aa0"/><stop offset=".58" stop-color="#ffd43b"/><stop offset="1" stop-color="#ffe98f"/></linearGradient></defs>
+  <rect width="64" height="64" rx="15" fill="url(#py)"/>
+  <g transform="translate(9 14) scale(1.12)">
+    <ellipse cx="18" cy="19" rx="16" ry="10" fill="#b98258"/>
+    <rect x="8" y="24" width="4.5" height="8" rx="2" fill="#8a5c3b"/><rect x="23" y="24" width="4.5" height="8" rx="2" fill="#8a5c3b"/>
+    <ellipse cx="26" cy="13" rx="9" ry="8" fill="#b98258"/>
+    <rect x="27" y="8" width="14" height="13" rx="6" fill="#a3714b"/>
+    <ellipse cx="22" cy="6" rx="3" ry="2.6" fill="#7a4f31"/>
+    <circle cx="28" cy="11.5" r="1.7" fill="#2b1a10"/>
+    <ellipse cx="38.5" cy="13" rx=".9" ry="1.5" fill="#3b2414"/>
+    <circle cx="31" cy="16.5" r="1.8" fill="#ff8fa3" opacity=".5"/>
+  </g>
+</svg>

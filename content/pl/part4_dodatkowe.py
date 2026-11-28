@@ -330,8 +330,9 @@ EXTRA['nwd'] = [
       sol='n = int(input())\nw = []\nd = 2\nwhile n > 1:\n    while n % d == 0:\n        w.append(str(d))\n        n //= d\n    d += 1\nprint(" ".join(w))', hint='Dziel przez d, dopóki się da, potem d += 1.'),
 ]
 EXTRA['bledy'] = [
- dict(t='quiz', l=2, q='Jaki błąd zgłosi kod?', code='print(int("3.5"))', opts=['ValueError', 'TypeError', 'SyntaxError', 'NameError'], a=0, err=True,
-      why='Tekst "3.5" nie jest poprawną liczbą całkowitą.'),
+ dict(t='bug', l=2, q='Użytkownik wpisuje 3.5. Kliknij linię, w której Python zgłasza błąd.', code='''x = input()
+n = int(x)
+print(n * 2)''', inp='3.5', line=1, fix='n = float(x)', why='int("3.5") nie zadziała – liczby z kropką zamieniamy przez float(). Python zgłasza ValueError.'),
  dict(t='bug', l=3, q='Przeczytaj komunikat i kliknij winną linię.', code='''liczby = [1, 2, 3]
 for i in range(len(liczby)):
     liczby[i] = liczby[i] * 2

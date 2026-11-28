@@ -1,4 +1,4 @@
-import sys, io, json
+import sys, io, json, os, types
 
 class _Tee(io.TextIOBase):
     def __init__(self):
@@ -15,6 +15,32 @@ class _Tee(io.TextIOBase):
     def flush(self):
         pass
 
+class _Err(io.TextIOBase):
+    # stderr (e.g. unittest output) is shown in the console but not compared with expected output
+    def __init__(self, tee):
+        self.tee = tee
+    def write(self, t):
+        self.tee.disp.append(str(t))
+        return len(t)
+    def flush(self):
+        pass
+
+def _write_files(files):
+    # extra project files (multi-file playground): written to the working folder and importable
+    if not files:
+        return
+    if os.getcwd() not in sys.path:
+        sys.path.insert(0, os.getcwd())
+    for name, text in files.items():
+        d = os.path.dirname(name)
+        if d:
+            os.makedirs(d, exist_ok=True)
+        with open(name, 'w', encoding='utf-8') as f:
+            f.write(text)
+        mod = name[:-3].replace('/', '.') if name.endswith('.py') else None
+        if mod and mod in sys.modules:
+            del sys.modules[mod]
+
 def _find_line(tb):
     line = None
     while tb is not None:
@@ -23,10 +49,12 @@ def _find_line(tb):
         tb = tb.tb_next
     return line
 
-def _run(code, stdin='', setup='', check='', limit=0):
+def _run(code, stdin='', setup='', check='', limit=0, files=None):
     tee = _Tee()
     old = sys.stdout
+    olderr = sys.stderr
     sys.stdout = tee
+    sys.stderr = _Err(tee)
     lines = stdin.split('\n') if stdin else []
     pos = [0]
     def _inp(prompt=''):
@@ -36,7 +64,11 @@ def _run(code, stdin='', setup='', check='', limit=0):
         pos[0] += 1
         tee.disp.append(str(prompt) + v + '\n')
         return v
-    ns = {'__name__': '__main__', 'input': _inp, '__src': code}
+    _mod = types.ModuleType('__main__')
+    ns = _mod.__dict__
+    ns.update({'input': _inp, '__src': code})
+    _oldmain = sys.modules.get('__main__')
+    sys.modules['__main__'] = _mod  # unittest.main() and pickling find user classes here
     res = {'err': None, 'etype': None, 'line': None, 'checkfail': None}
     cnt = [0]
     def _lt(frame, ev, arg):
@@ -50,6 +82,7 @@ def _run(code, stdin='', setup='', check='', limit=0):
     if limit:
         sys.settrace(_gt)
     try:
+        _write_files(files)
         if setup:
             exec(setup, ns)
         try:
@@ -58,6 +91,10 @@ def _run(code, stdin='', setup='', check='', limit=0):
             res['etype'] = type(e).__name__
             res['line'] = e.lineno
             res['err'] = type(e).__name__ + ': ' + str(e.msg)
+        except SystemExit as e:
+            if e.code not in (0, None):
+                res['etype'] = 'SystemExit'
+                res['err'] = 'SystemExit: ' + str(e.code)
         except RecursionError as e:
             res['etype'] = 'RecursionError'
             res['line'] = None
@@ -78,9 +115,12 @@ def _run(code, stdin='', setup='', check='', limit=0):
     finally:
         sys.settrace(None)
         sys.stdout = old
+        sys.stderr = olderr
+        if _oldmain is not None:
+            sys.modules['__main__'] = _oldmain
     res['disp'] = ''.join(tee.disp)
     res['out'] = ''.join(tee.out)
     return res
 
-def _run_json(code, stdin='', setup='', check=''):
-    return json.dumps(_run(code, stdin, setup, check, 2000000))
+def _run_json(code, stdin='', setup='', check='', files=''):
+    return json.dumps(_run(code, stdin, setup, check, 2000000, json.loads(files) if files else None))

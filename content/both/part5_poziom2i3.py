@@ -347,11 +347,11 @@ EXTRA2['nwd'] = [
    ('Napisz pomocniczą funkcję sprawdzającą pierwszość.', 'Write a helper function that checks primality.')),
 ]
 EXTRA2['bledy'] = [
- QE(2, 'print(len(5))', ['TypeError', 'ValueError', 'NameError', 'SyntaxError'], ('Liczba nie ma długości – len działa dla tekstów i kolekcji.', 'A number has no length – len works for strings and collections.')),
- QE(2, 'x = [1, 2]\nx.push(3)', ['AttributeError', 'NameError', 'TypeError', 'IndexError'], ('Lista nie ma metody push – tylko append.', 'A list has no push method – only append.')),
+ B(2, ('liczba = 12345\nprint(len(liczba))', 'number = 12345\nprint(len(number))'), 1, ('print(len(str(liczba)))', 'print(len(str(number)))'), ('Liczba nie ma długości – TypeError. Zamień ją na tekst: len(str(...)).', 'A number has no length – TypeError. Convert it to text: len(str(...)).'), q=('Program miał wypisać liczbę cyfr. Przeczytaj komunikat i kliknij winną linię.', 'The program should print the number of digits. Read the message and click the buggy line.')),
+ B(2, ('stos = [1, 2]\nstos.push(3)\nprint(stos)', 'stack = [1, 2]\nstack.push(3)\nprint(stack)'), 1, ('stos.append(3)', 'stack.append(3)'), ('Lista nie ma metody push – AttributeError. Element dodajemy przez append.', 'A list has no push method – AttributeError. Add an element with append.')),
  B(2, 'd = {"a": 1}\nprint(d["A"])', 1, 'print(d["a"])', ('Klucze rozróżniają wielkość liter – KeyError.', 'Keys are case-sensitive – KeyError.')),
- QE(3, 'import maths', ['ModuleNotFoundError', 'NameError', 'SyntaxError', 'AttributeError'], ('Nie ma modułu maths (literówka – math).', 'There is no module maths (a typo – math).')),
- QE(3, 'def f():\n    return f()\n\nf()', ['RecursionError', 'TypeError', 'ZeroDivisionError', 'SyntaxError'], ('Funkcja wywołuje samą siebie bez końca.', 'The function calls itself forever.')),
+ B(3, 'import maths as m\nprint(m.sqrt(16))', 0, 'import math as m', ('Nie ma modułu maths (literówka – math), więc Python zgłasza ModuleNotFoundError.', 'There is no module maths (a typo – math), so Python raises ModuleNotFoundError.')),
+ B(3, ('def suma(n):\n    return n + suma(n - 1)\nprint(suma(3))', 'def total(n):\n    return n + total(n - 1)\nprint(total(3))'), 1, ('Dodaj warunek stopu: if n == 0: return 0', 'Add a base case: if n == 0: return 0'), ('Funkcja wywołuje samą siebie bez końca – brakuje warunku stopu (RecursionError).', 'The function calls itself forever – the base case is missing (RecursionError).'), cause=True),
  dict(t='code', l=3, q=('Ten program ma 3 błędy. Popraw je, aby wypisał:<br><code>Najmniejsza: 1</code><br><code>Największa: 3</code>', 'This program has 3 errors. Fix them so it prints:<br><code>Smallest: 1</code><br><code>Largest: 3</code>'),
       start=('t = [3, 1, 2]\nt.sort\nprint("Najmniejsza: " + t[0])\nprint("Największa: " + t[3])\n', 't = [3, 1, 2]\nt.sort\nprint("Smallest: " + t[0])\nprint("Largest: " + t[3])\n'),
       tests=[dict(i='', o='@')], sol=('t = [3, 1, 2]\nt.sort()\nprint("Najmniejsza: " + str(t[0]))\nprint("Największa: " + str(t[2]))', 't = [3, 1, 2]\nt.sort()\nprint("Smallest: " + str(t[0]))\nprint("Largest: " + str(t[2]))'),

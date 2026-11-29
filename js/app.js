@@ -318,7 +318,7 @@ function frame(inner) {
  ${S.onboarded ? `<aside class="kapi-panel"><div class="pane-title"><span><i class="cpy"></i> Kapi Assistant</span></div><div class="kp-body" id="kp">${kapiInner()}</div></aside>` : ''}
 </div>
 ${statusHtml()}
-<footer>${tr('footer')}</footer>
+<footer><a href="https://cappysoft.pl" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${tr('footer')}</a></footer>
 </div>`;
 }
 function statusHtml() {

@@ -295,7 +295,7 @@ function frame(inner) {
   return `<div id="ide">
 <header class="toolbar">
  <button class="tb-btn menu-btn" data-act="drawer" aria-label="menu">☰</button>
- <button class="tb-logo" data-act="go" data-a="welcome"><span class="lg"><i class="cpy big"></i></span><span>KapiPasta - Python</span></button>
+ <button class="tb-logo" data-act="go" data-a="welcome"><img class="lg" src="${(document.querySelector('link[rel=icon]') || {}).href || 'icon.svg'}" alt=""><span>KapiPasta - Python</span></button>
  <button class="tb-proj" data-act="go" data-a="welcome">📁 ${esc(projName)} ▾</button>
  ${S.ide === 'vscode' ? `<div class="menubar desk-only">${tr('vscMenu').map(m => `<span>${m}</span>`).join('')}</div><div class="cmdcenter desk-only">🔍 ${esc(projName === 'KapiPasta' ? 'KapiPasta - Python' : projName)}</div>` : ''}
  <span class="tb-sp"></span>

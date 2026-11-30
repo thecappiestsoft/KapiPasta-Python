@@ -68,6 +68,8 @@ function starsHtml(g, big) {
 const gradeChip = g => g && g.started ? `<span class="grade g${g.grade}" title="${esc(tr('gname' + g.grade) + (g.n ? ' · ' + tr('chapGradeTip', { g: g.grade, d: g.ok, n: g.n, p: Math.round(g.p * 100) }) : ''))}">${g.grade}</span>` : '';
 const fmtTime = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 const timeOf = (time, tasks) => tasks.reduce((a, t) => a + ((time || {})[t.id] || 0), 0);
+const studyTime = (time = S.time) => Object.values(time || {}).reduce((a, x) => a + (+x || 0), 0);   // whole course, all stages
+const awayHtml = a => `${a.n}${a.n ? ` <small class="muted">(${fmtTime(a.sec)})</small>` : ''}`;
 function gradeLegend(cfg = curCfg(), stage = S.stage) {
   const n = TPL_N[stage - 1], step = cfg.rv === 0.5 ? 2 : 1;
   const need = pct => String(Math.ceil(n * pct / 100 * step - EPS) / step).replace('.', S.lang === 'pl' ? ',' : '.');
@@ -398,6 +400,8 @@ ${next ? `<div class="row-btns"><button class="btn pri" data-act="lesson" data-a
  <div class="stat"><div class="l">💎 XP</div><div class="v">${S.xp}</div></div>
  <div class="stat"><div class="l">🔥 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div>
  <div class="stat"><div class="l">🏅 ${tr('badges')}</div><div class="v">${Object.keys(S.badges).length}</div></div>
+ <div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div>
+ <div class="stat" title="${esc(tr('awayTip'))}"><div class="l">👀 ${tr('awayCnt')}</div><div class="v">${awayHtml(S.away)}</div></div>
 </div>
 <div class="quick">
  <button class="qk" data-act="go" data-a="sandbox"><span class="e">🏖️</span><span><b>${tr('sandbox')}</b><small>${tr('sandboxD')}</small></span></button>
@@ -556,12 +560,13 @@ function profileView() {
   return `<div class="doc"><div class="crumb"># badges.md</div><div class="hero">${capy({ size: 120 })}<div><h1>${esc(S.name)}</h1><div class="muted">${S.cls ? esc(S.cls) + ' · ' : ''}${tr('st' + S.stage)} · ${tr('level')} ${lv.lv} ${esc(lvTitle(lv.lv))}</div></div></div>
 <h2>📊 ${tr('stats')}</h2><div class="statgrid"><div class="stat"><div class="l">💎 XP</div><div class="v">${S.xp}</div></div><div class="stat"><div class="l">✅ ${tr('tasksDone')}</div><div class="v">${st.okCount}/${total}</div></div>
 <div class="stat"><div class="l">🎯 ${tr('accuracy')}</div><div class="v">${st.okCount ? Math.round(st.first / st.okCount * 100) : 0}%</div></div><div class="stat"><div class="l">🔥 ${tr('bestCombo')}</div><div class="v">${S.bestCombo}</div></div>
-<div class="stat"><div class="l">📅 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div><div class="stat"><div class="l">▶ ${tr('codeRuns')}</div><div class="v">${S.codeRuns}</div></div></div>
+<div class="stat"><div class="l">📅 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div><div class="stat"><div class="l">▶ ${tr('codeRuns')}</div><div class="v">${S.codeRuns}</div></div>
+<div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div><div class="stat" title="${esc(tr('awayTip'))}"><div class="l">👀 ${tr('awayCnt')}</div><div class="v">${awayHtml(S.away)}</div></div></div>
 <h2>📝 ${tr('grades')}</h2>${(() => { const C = course(); const all = gradeOf(S.done, allTasks(), true);
   return `<div class="tscroll"><table class="tbl"><thead><tr><th>${W().ch}</th><th>${tr('tProg')}</th><th>⭐</th><th>${tr('grade')}</th><th>⏱</th></tr></thead><tbody>${C.map((ch, ci) => { const ts = chapTasks(ch); const g = gradeOf(S.done, ts, true);
     return `<tr><td>${ch.icon[S.theme]} ${ci + 1}. ${esc(chName(ch))}</td><td>${g.ok}/${g.n}</td><td>${g.started ? starsHtml(g) : '–'}</td><td>${gradeChip(g) || '–'}</td><td>${fmtTime(timeOf(S.time, ts))}</td></tr>`; }).join('')}
   <tr><td><b>${tr('total')}</b></td><td><b>${all.ok}/${all.n}</b></td><td>${all.started ? starsHtml(all) : '–'}</td><td>${gradeChip(all) || '–'}</td><td><b>${fmtTime(timeOf(S.time, allTasks()))}</b></td></tr></tbody></table></div>
-  <p class="muted">👀 ${tr('awayCnt')}: ${S.away.n} (${fmtTime(S.away.sec)})</p>${gradeLegend()}`; })()}
+  ${gradeLegend()}`; })()}
 <h2>🏅 ${tr('badges')}</h2><div class="badges">${list.map(b => `<div class="badge ${b.ok ? '' : 'off'}"><div class="bi">${b.ico}</div><b>${esc(b.n)}</b><small>${esc(b.d)}</small></div>`).join('')}</div>
 <div class="row-btns" style="margin-top:18px"><button class="btn pri" data-act="progress">💾 ${tr('progress')}</button></div></div>`;
 }

@@ -97,7 +97,7 @@ function teacherView() {
   let list = Object.entries(T.students).map(([k, o]) => ({ k, o, s: stuStats(o) }));
   const classes = [...new Set(list.map(x => x.o.cls || '—'))].sort();
   if (TV.filter) list = list.filter(x => (x.o.cls || '—') === TV.filter);
-  const key = { grade: x => scopeG(x.s).grade * 10 + scopeG(x.s).p, time: x => x.s.time, app: x => x.s.appSec, away: x => x.s.away.n, clip: x => x.s.clipP * 1e4 + x.s.clipC, name: x => (x.o.name || '').toLowerCase(), cls: x => x.o.cls || '', stage: x => x.o.stage, lv: x => x.o.xp, xp: x => x.o.xp, prog: x => x.s.p, acc: x => x.s.acc, last: x => x.o.ts, int: x => integrity(x.k, x.o).issues.length }[TV.sort] || (x => x.o.xp);
+  const key = { grade: x => scopeG(x.s).grade * 10 + scopeG(x.s).p, time: x => x.s.time, app: x => x.s.appSec, away: x => x.s.away.n, clip: x => x.s.clipAP * 1e4 + x.s.clipAC, name: x => (x.o.name || '').toLowerCase(), cls: x => x.o.cls || '', stage: x => x.o.stage, lv: x => x.o.xp, xp: x => x.o.xp, prog: x => x.s.p, acc: x => x.s.acc, last: x => x.o.ts, int: x => integrity(x.k, x.o).issues.length }[TV.sort] || (x => x.o.xp);
   list.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * TV.dir);
   const avg = f => list.length ? list.reduce((a, x) => a + f(x), 0) / list.length : 0;
   const th = (k, n) => `<th data-act="tsort" data-a="${k}">${n}${TV.sort === k ? (TV.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
@@ -176,8 +176,8 @@ async function addStudentCodes(texts) {
 }
 async function teacherFiles(files) { const texts = []; for (const f of files) texts.push(await f.text()); addStudentCodes(texts); }
 function csvExport() {
-  const C = course(); const rows = [['name', 'class', 'stage', 'tasks_per_lesson', 'grade', 'stars', 'perfect', 'tasks_done', 'tasks_total', 'progress_%', 'first_try_%', 'app_min', 'time_min', 'left_app_count', 'left_app_min', 'copy_count', 'paste_count', 'level', 'xp', 'streak', 'badges', 'integrity_issues', 'verified_ok', 'verified_bad', 'last_export', ...C.map((ch, i) => `ch${i + 1}_grade`), ...C.map((ch, i) => `ch${i + 1}_%`)]];
-  Object.entries(T.students).forEach(([k, o]) => { const s = stuStats(o); const I = integrity(k, o); rows.push([o.name, o.cls || '', o.stage, TPL_N[(o.stage || 1) - 1], s.g.started ? s.g.grade : '', s.g.stars, s.g.flawless ? 1 : 0, s.d, s.n, Math.round(s.p * 100), Math.round(s.acc * 100), Math.round(s.appSec / 60), Math.round(s.time / 60), s.away.n, Math.round(s.away.sec / 60), s.clipC, s.clipP, s.lv, o.xp, o.streak || 0, (o.badges || []).length, I.issues.length, I.v ? I.v.ok : '', I.v ? I.v.bad.length : '', new Date(o.ts).toISOString().slice(0, 10), ...s.chs.map(g => g.started ? g.grade : ''), ...s.chs.map(g => Math.round(g.p * 100))]); });
+  const C = course(); const rows = [['name', 'class', 'stage', 'tasks_per_lesson', 'grade', 'stars', 'perfect', 'tasks_done', 'tasks_total', 'progress_%', 'first_try_%', 'app_min', 'time_min', 'left_app_count', 'left_app_min', 'copy_total', 'paste_total', 'copy_in_tasks', 'paste_in_tasks', 'level', 'xp', 'streak', 'badges', 'integrity_issues', 'verified_ok', 'verified_bad', 'last_export', ...C.map((ch, i) => `ch${i + 1}_grade`), ...C.map((ch, i) => `ch${i + 1}_%`)]];
+  Object.entries(T.students).forEach(([k, o]) => { const s = stuStats(o); const I = integrity(k, o); rows.push([o.name, o.cls || '', o.stage, TPL_N[(o.stage || 1) - 1], s.g.started ? s.g.grade : '', s.g.stars, s.g.flawless ? 1 : 0, s.d, s.n, Math.round(s.p * 100), Math.round(s.acc * 100), Math.round(s.appSec / 60), Math.round(s.time / 60), s.away.n, Math.round(s.away.sec / 60), s.clipAC, s.clipAP, s.clipC, s.clipP, s.lv, o.xp, o.streak || 0, (o.badges || []).length, I.issues.length, I.v ? I.v.ok : '', I.v ? I.v.bad.length : '', new Date(o.ts).toISOString().slice(0, 10), ...s.chs.map(g => g.started ? g.grade : ''), ...s.chs.map(g => Math.round(g.p * 100))]); });
   return '﻿' + rows.map(r => r.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\n');
 }
 async function teacherAct(act, a, el) {
@@ -220,8 +220,9 @@ document.addEventListener('dragleave', e => { const d = e.target.closest && e.ta
 document.addEventListener('drop', e => { const d = e.target.closest && e.target.closest('#tdrop'); if (d) { e.preventDefault(); d.classList.remove('over'); teacherFiles(e.dataTransfer.files); } });
 
 /* copy / paste during tasks (o.clip: { taskId: [copies, pastes] }) */
-function clipStats(o) { let clipC = 0, clipP = 0; for (const id in (o.clip || {})) { clipC += o.clip[id][0] || 0; clipP += o.clip[id][1] || 0; } return { clipC, clipP }; }
+function clipStats(o) { let clipC = 0, clipP = 0; for (const id in (o.clip || {})) { clipC += o.clip[id][0] || 0; clipP += o.clip[id][1] || 0; } const A = o.clipA || []; return { clipC, clipP, clipAC: A[0] || 0, clipAP: A[1] || 0 }; }
 const clipTxt = (c, p) => (c || p) ? `${c} / ${p ? `<b style="color:var(--bad)">${p}</b>` : 0}` : '0';
-const clipCell = s => `<td title="${esc(tr('tClip'))}">${clipTxt(s.clipC, s.clipP)}</td>`;
-const clipTile = s => `<div class="stat" title="${esc(tr('tClip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v">${clipTxt(s.clipC, s.clipP)}</div></div>`;
+const clipBoth = s => clipTxt(s.clipAC, s.clipAP) + (s.clipC || s.clipP ? ` <small class="muted">(${clipTxt(s.clipC, s.clipP)})</small>` : '');
+const clipCell = s => `<td title="${esc(tr('tClip'))}">${clipBoth(s)}</td>`;
+const clipTile = s => `<div class="stat" title="${esc(tr('tClip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v">${clipBoth(s)}</div></div>`;
 function clipLes(o, L) { let c = 0, p = 0; L.tasks.forEach(t => { const a = (o.clip || {})[t.id]; if (a) { c += a[0] || 0; p += a[1] || 0; } }); return (c || p) ? clipTxt(c, p) : ''; }

@@ -1,10 +1,10 @@
 /* ================= KapiPasta - Python ================= */
 const LS = 'pykapi-v1', LST = 'pykapi-teacher-v1';
 const DEF = { onboarded: false, name: '', cls: '', stage: 1, theme: 'rpg', mode: null, lang: 'pl', sound: true, ide: 'pycharm', gcfg: null, unl: [],
-  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, awayT: {}, proofs: {}, seenAwayInfo: false, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
+  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, awayT: {}, appMs: 0, proofs: {}, seenAwayInfo: false, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
-let S = Object.assign({}, DEF, lsGet(LS) || {});
+let S = Object.assign(JSON.parse(JSON.stringify(DEF)), lsGet(LS) || {});
 delete S.unlockAll;   // students can no longer unlock chapters themselves – only the teacher's code does
 if (S.gcfg && (S.gcfg.six || (S.gcfg.th && S.gcfg.th.length === 4))) S.gcfg = null;   // old (pre-INF.04) class code format
 if (!S.mode) S.mode = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
@@ -330,6 +330,8 @@ function statusHtml() {
  ${S.onboarded ? `<span class="it">⭐ ${tr('level')} ${lv.lv} · ${esc(lvTitle(lv.lv))}</span>
  <span class="it"><span class="xpbar"><i style="width:${Math.round(lv.cur / lv.need * 100)}%"></i></span> ${S.xp} XP</span>
  <span class="it">🔥 ${S.streak.n}</span>
+ <span class="it" id="apptime" title="${esc(tr('appTime'))}">🕒 ${fmtTime(appSecNow())}</span>
+ <span class="it" id="appleaves" title="${esc(tr('awayCnt'))}">🚪 ${S.away.n}</span>
  <span class="it">🎯 ${tr('daily')} ${Math.min(S.today.d === todayStr() ? S.today.xp : 0, 50)}/50</span>` : ''}
  <span class="it desk-only">UTF-8</span><span class="it desk-only">4 spaces</span>
 </div>`;
@@ -400,8 +402,9 @@ ${next ? `<div class="row-btns"><button class="btn pri" data-act="lesson" data-a
  <div class="stat"><div class="l">💎 XP</div><div class="v">${S.xp}</div></div>
  <div class="stat"><div class="l">🔥 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div>
  <div class="stat"><div class="l">🏅 ${tr('badges')}</div><div class="v">${Object.keys(S.badges).length}</div></div>
+ <div class="stat" title="${esc(tr('appTimeD'))}"><div class="l">🕒 ${tr('appTime')}</div><div class="v" data-cnt="apptime">${fmtTime(appSecNow())}</div></div>
+ <div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div>
  <div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div>
- <div class="stat" title="${esc(tr('awayTip'))}"><div class="l">👀 ${tr('awayCnt')}</div><div class="v">${awayHtml(S.away)}</div></div>
 </div>
 <div class="quick">
  <button class="qk" data-act="go" data-a="sandbox"><span class="e">🏖️</span><span><b>${tr('sandbox')}</b><small>${tr('sandboxD')}</small></span></button>
@@ -561,7 +564,8 @@ function profileView() {
 <h2>📊 ${tr('stats')}</h2><div class="statgrid"><div class="stat"><div class="l">💎 XP</div><div class="v">${S.xp}</div></div><div class="stat"><div class="l">✅ ${tr('tasksDone')}</div><div class="v">${st.okCount}/${total}</div></div>
 <div class="stat"><div class="l">🎯 ${tr('accuracy')}</div><div class="v">${st.okCount ? Math.round(st.first / st.okCount * 100) : 0}%</div></div><div class="stat"><div class="l">🔥 ${tr('bestCombo')}</div><div class="v">${S.bestCombo}</div></div>
 <div class="stat"><div class="l">📅 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div><div class="stat"><div class="l">▶ ${tr('codeRuns')}</div><div class="v">${S.codeRuns}</div></div>
-<div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div><div class="stat" title="${esc(tr('awayTip'))}"><div class="l">👀 ${tr('awayCnt')}</div><div class="v">${awayHtml(S.away)}</div></div></div>
+<div class="stat" title="${esc(tr('appTimeD'))}"><div class="l">🕒 ${tr('appTime')}</div><div class="v" data-cnt="apptime">${fmtTime(appSecNow())}</div></div><div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div><div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div></div>
+<div class="row-btns"><button class="btn pri" data-act="progress">💾 ${tr('progress')}</button><button class="btn" style="color:var(--bad)" data-act="resetall">🗑️ ${tr('resetProg')}</button></div>
 <h2>📝 ${tr('grades')}</h2>${(() => { const C = course(); const all = gradeOf(S.done, allTasks(), true);
   return `<div class="tscroll"><table class="tbl"><thead><tr><th>${W().ch}</th><th>${tr('tProg')}</th><th>⭐</th><th>${tr('grade')}</th><th>⏱</th></tr></thead><tbody>${C.map((ch, ci) => { const ts = chapTasks(ch); const g = gradeOf(S.done, ts, true);
     return `<tr><td>${ch.icon[S.theme]} ${ci + 1}. ${esc(chName(ch))}</td><td>${g.ok}/${g.n}</td><td>${g.started ? starsHtml(g) : '–'}</td><td>${gradeChip(g) || '–'}</td><td>${fmtTime(timeOf(S.time, ts))}</td></tr>`; }).join('')}
@@ -656,7 +660,7 @@ document.addEventListener('click', async e => {
     case 'nexttask': { const ts = stageTasks(C[V.ci].lessons[V.li]); if (V.ti < ts.length - 1) { V.ti++; renderMain(); scrollToTask(); } else finishLesson(); break; }
     case 'sbrun': sbRun(); break;
     case 'progress': progressModal(); break;
-    case 'resetall': confirmBox(tr('resetQ'), () => { const keep = { lang: S.lang, mode: S.mode, theme: S.theme }; S = Object.assign({}, DEF, keep); window.S = S; save(); V.view = 'welcome'; V.tabs = []; render(); }); break;
+    case 'resetall': confirmBox(tr('resetQ'), () => { APP.since = 0; const keep = { lang: S.lang, mode: S.mode, theme: S.theme }; S = Object.assign(JSON.parse(JSON.stringify(DEF)), keep); window.S = S; save(); V.view = 'welcome'; V.tabs = []; render(); }); break;
     case 'copy': copyText(el.dataset.src ? document.getElementById(el.dataset.src).textContent : ''); el.textContent = '✔ ' + tr('copied'); break;
     case 'dl': downloadProgress(); break;
     case 'pickfile': document.getElementById(a).click(); break;
@@ -737,30 +741,61 @@ setInterval(() => {
   const e = document.getElementById('tt'); if (!e || !TT.id || !TT.start) return;
   e.textContent = '⏱ ' + fmtTime((S.time[TT.id] || 0) + (Date.now() - TT.start) / 1000);
 }, 1000);
+/* whole-app counters (same rules as in the other KapiPastas):
+   - active time in the app: tab visible, window focused, some input in the last 5 min
+   - every exit (other tab, other window, minimised) counts AT ONCE, however short; its length is added on return
+   - after every return Kapi says that the exit was recorded (in a task: also how many exits during this task) */
+const APP = { since: 0, lastInput: Date.now() };
+const APP_IDLE = 5 * 60 * 1000;
+const appActive = () => !document.hidden && document.hasFocus() && S.onboarded && !AWAY.on;
+function appTick() {
+  const now = Date.now();
+  if (APP.since) { const until = Math.min(now, APP.lastInput + APP_IDLE); if (until > APP.since) S.appMs = (S.appMs || 0) + (until - APP.since); }
+  APP.since = appActive() && now - APP.lastInput < APP_IDLE ? now : 0;
+}
+const appSecNow = () => Math.floor(((S.appMs || 0) + (APP.since ? Math.max(0, Math.min(Date.now(), APP.lastInput + APP_IDLE) - APP.since) : 0)) / 1000);
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { const idle = Date.now() - APP.lastInput >= APP_IDLE; APP.lastInput = Date.now(); if (idle || !APP.since) appTick(); }, { passive: true, capture: true }));
+setInterval(() => { appTick(); document.querySelectorAll('[data-cnt=apptime]').forEach(e => { e.textContent = fmtTime(appSecNow()); }); const el = document.getElementById('apptime'); if (el) el.textContent = '🕒 ' + fmtTime(appSecNow()); }, 1000);
+setInterval(() => { if (S.onboarded) save(); }, 30000);
+/* update every counter on screen at once (status bar, start page, profile) – no re-render needed */
+function liveCounters() {
+  document.querySelectorAll('[data-cnt=leaves]').forEach(e => { e.innerHTML = awayHtml(S.away); });
+  document.querySelectorAll('[data-cnt=apptime]').forEach(e => { e.textContent = fmtTime(appSecNow()); });
+  const lv = document.getElementById('appleaves'); if (lv) lv.textContent = '🚪 ' + S.away.n;
+}
 const AWAY = { on: false, since: 0, ctx: null };
 function goAway() {
   if (AWAY.on || !S.onboarded || V.view === 'teacher') return;
+  appTick(); APP.since = 0;
   AWAY.on = true; AWAY.since = Date.now();
   AWAY.ctx = V.view === 'lesson' ? course()[V.ci].lessons[V.li].id : null;
   AWAY.task = TT.id;
   if (TT.id && TT.start) { ttFlush(); TT.start = 0; }
+  // the exit counts right away – not only after coming back
+  S.away.n++;
+  if (AWAY.ctx) { const a = S.awayL[AWAY.ctx] || (S.awayL[AWAY.ctx] = { n: 0, sec: 0 }); a.n++; }
+  if (AWAY.task) { S.awayT = S.awayT || {}; const a = S.awayT[AWAY.task] || (S.awayT[AWAY.task] = { n: 0, sec: 0 }); a.n++; }
+  save(); liveCounters();
 }
 function comeBack() {
   if (!AWAY.on || document.hidden) return;
   AWAY.on = false; const sec = (Date.now() - AWAY.since) / 1000;
   if (TT.id) TT.start = Date.now();
-  if (sec < 2) return;
-  S.away.n++; S.away.sec += sec;
-  if (AWAY.ctx) { const a = S.awayL[AWAY.ctx] || (S.awayL[AWAY.ctx] = { n: 0, sec: 0 }); a.n++; a.sec = Math.round(a.sec + sec); }
-  if (AWAY.task) { S.awayT = S.awayT || {}; const a = S.awayT[AWAY.task] || (S.awayT[AWAY.task] = { n: 0, sec: 0 }); a.n++; a.sec = Math.round(a.sec + sec); }
-  save();
-  if (AWAY.ctx && V.view === 'lesson' && V.phase === 'tasks') kapiSay(tr('awayNote', { n: S.away.n }) + ` (${fmtTime(sec)})`, 'think');
+  S.away.sec += Math.min(sec, 4 * 3600);
+  if (AWAY.ctx && S.awayL[AWAY.ctx]) S.awayL[AWAY.ctx].sec = Math.round(S.awayL[AWAY.ctx].sec + sec);
+  const at = AWAY.task && S.awayT && S.awayT[AWAY.task]; if (at) at.sec = Math.round(at.sec + sec);
+  save(); liveCounters();
+  APP.lastInput = Date.now(); appTick();
+  let msg = tr('kapiLeft', { n: S.away.n, t: fmtTime(sec) });
+  if (at) msg += '<br>' + tr('awayNote', { n: at.n });
+  kapiSay('👀 ' + msg, 'think');
 }
 document.addEventListener('visibilitychange', () => document.hidden ? goAway() : comeBack());
-window.addEventListener('blur', goAway);
+window.addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) goAway(); }, 150));
 window.addEventListener('focus', comeBack);
 document.addEventListener('pointerdown', () => { if (AWAY.on && !document.hidden) comeBack(); }, true);
-window.addEventListener('pagehide', () => { ttFlush(); save(); });
+setTimeout(() => { APP.lastInput = Date.now(); appTick(); }, 0);
+window.addEventListener('pagehide', () => { ttFlush(); appTick(); save(); });
 function afterRender() { ttSync(); }
 
 /* ===== answer handlers ===== */
@@ -820,7 +855,7 @@ function payload() {
   const done = {}; for (const id in S.done) { const d = S.done[id]; done[id] = [d.ok ? 1 : 0, d.first ? 1 : 0, d.tries || 0, d.rv ? 1 : 0]; }
   const time = {}; for (const id in S.time) time[id] = Math.round(S.time[id]);
   const proof = {}; for (const id in (S.proofs || {})) if (S.done[id] && S.done[id].ok) proof[id] = S.proofs[id];
-  return { app: 'pykapi', v: 2, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, awayT: S.awayT || {}, proof, ide: S.ide, theme: S.theme, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
+  return { app: 'pykapi', v: 2, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, awayT: S.awayT || {}, appt: [appSecNow()], proof, ide: S.ide, theme: S.theme, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
 }
 async function encodeProgress(obj) {
   const json = JSON.stringify(obj); const sum = fnv(SALT + json); let bytes = new TextEncoder().encode(json); let fl = 'p';
@@ -889,7 +924,8 @@ async function progressModal() {
 ${canSave() ? '' : `<p class="muted" style="font-size:12px">${tr('dlNo')}</p>`}<div class="codeout" id="pcode">${esc(code)}</div>
 <h3 style="margin-top:18px">📥 ${tr('impTitle')}</h3><p class="muted">${tr('impDesc')}</p>
 <input type="file" id="impfile" accept=".txt,.kapi,text/plain" hidden><div class="row-btns"><button class="btn" data-act="pickfile" data-a="impfile">${tr('pickFile')}</button></div>
-<textarea class="inp" id="impta" placeholder="${tr('pasteCode')}"></textarea><div class="row-btns"><button class="btn pri" data-act="impcode">${tr('load')}</button></div></div>`);
+<textarea class="inp" id="impta" placeholder="${tr('pasteCode')}"></textarea><div class="row-btns"><button class="btn pri" data-act="impcode">${tr('load')}</button></div>
+<h3 style="margin-top:18px">🗑️ ${tr('resetProg')}</h3><p class="muted">${tr('resetD')}</p><div class="row-btns"><button class="btn" style="color:var(--bad)" data-act="resetall">🗑️ ${tr('resetProg')}</button></div></div>`);
 }
 async function downloadProgress() {
   if (!canSave()) return;
@@ -905,7 +941,7 @@ async function importStudentText(text) {
   let o; try { o = await decodeProgress(text); if (o.kind === 'cfg') throw 0; } catch (e) { toast('⚠️ ' + tr('badCode')); return; }
   confirmBox(tr('impQ', { name: esc(o.name), xp: o.xp }), () => {
     const done = {}; for (const id in o.done) { const d = o.done[id]; done[id] = { ok: d[0], first: d[1], tries: d[2], rv: d[3] || 0 }; }
-    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, awayT: o.awayT || {}, proofs: o.proof || {}, onboarded: true });
+    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, awayT: o.awayT || {}, appMs: ((o.appt || [])[0] || 0) * 1000, proofs: o.proof || {}, onboarded: true }); APP.since = 0;
     S.badges = {}; (o.badges || []).forEach(b => S.badges[b] = Date.now()); S.streak = { last: todayStr(), n: o.streak || 1 };
     save(); render(); confetti(); toast('✔ ' + tr('impOk'));
   });

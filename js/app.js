@@ -503,7 +503,7 @@ function doneView(L) {
 function finishLesson() {
   const L = course()[V.ci].lessons[V.li], ts = stageTasks(L);
   if (ts.every(t => S.done[t.id] && S.done[t.id].ok)) {
-    const g = gradeOf(S.done, ts); S.stars[L.id] = Math.max(S.stars[L.id] || 0, g.stars); checkBadges(); save(); V.phase = 'done'; confetti(); beep('lvl'); kapiSay(pick(tr('correct')), 'wow');
+    const g = gradeOf(S.done, ts); S.stars[L.id] = Math.max(S.stars[L.id] || 0, g.stars); checkBadges(); save(); V.phase = 'done'; confetti(); beep('lvl'); kapiSay(pick(tr(g.flawless ? 'correct' : 'lessonDone')), 'wow');
   } else { V.ti = firstUndone(L); }
   renderMain(); scrollTop();
 }
@@ -651,7 +651,7 @@ document.addEventListener('click', async e => {
     case 'checkcode': codeCheck(); break;
     case 'hint': V.ans[curTask().id].hint = true; renderMain(); break;
     case 'showsol': { const t = curTask(); if (!(S.done[t.id] && S.done[t.id].ok)) reveal(t); V.ans[t.id].sol = true; renderMain(); break; }
-    case 'selfok': { const t = curTask(); const A = V.ans[t.id]; A.xp = award(t, { self: true }); A.right = true; A.praise = pick(tr('correct')); renderMain(); break; }
+    case 'selfok': { const t = curTask(); const A = V.ans[t.id]; A.xp = award(t, { self: true }); A.right = true; A.praise = praiseFor(t); renderMain(); break; }
     case 'resetcode': { const t = curTask(); delete S.drafts[t.id]; save(); renderMain(); break; }
     case 'nexttask': { const ts = stageTasks(C[V.ci].lessons[V.li]); if (V.ti < ts.length - 1) { V.ti++; renderMain(); scrollToTask(); } else finishLesson(); break; }
     case 'sbrun': sbRun(); break;
@@ -764,7 +764,9 @@ window.addEventListener('pagehide', () => { ttFlush(); save(); });
 function afterRender() { ttSync(); }
 
 /* ===== answer handlers ===== */
-function good(t, A) { if (TT.id === t.id) ttStop(); A.xp = award(t); A.right = true; A.praise = pick(tr('correct')); kapiSay(`<b>${A.praise}</b>${A.xp ? ` +${A.xp} XP` : ''}`, 'happy'); if (A.xp) confetti(25); }
+/* praise depends on how the task went: 'Flawless!' only for the first try, otherwise praise for not giving up */
+function praiseFor(t) { const d = S.done[t.id] || {}; return pick(tr(d.first ? 'correct' : d.rv ? 'correctShown' : 'correctRetry')); }
+function good(t, A) { if (TT.id === t.id) ttStop(); A.xp = award(t); A.right = true; A.praise = praiseFor(t); kapiSay(`<b>${A.praise}</b>${A.xp ? ` +${A.xp} XP` : ''}`, 'happy'); if (A.xp) confetti(25); }
 function bad(t, A, msg) { fail(t); A.badMsg = msg || pick(tr('wrong')); kapiSay(A.badMsg + (S.done[t.id].tries >= 2 && t.t !== 'quiz' && t.t !== 'bug' && unseal(t).why ? '<br><small>' + unseal(t).why + '</small>' : ''), 'sad'); }
 function quizAnswer(oi) {
   const t = curTask(), A = V.ans[t.id];

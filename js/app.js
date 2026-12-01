@@ -1,7 +1,7 @@
 /* ================= KapiPasta - Python ================= */
 const LS = 'pykapi-v1', LST = 'pykapi-teacher-v1';
 const DEF = { onboarded: false, name: '', cls: '', stage: 1, theme: 'rpg', mode: null, lang: 'pl', sound: true, ide: 'pycharm', gcfg: null, unl: [],
-  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, awayT: {}, appMs: 0, clip: {}, clipA: { c: 0, p: 0 }, proofs: {}, seenAwayInfo: false, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
+  xp: 0, done: {}, stars: {}, time: {}, away: { n: 0, sec: 0 }, awayL: {}, awayT: {}, appMs: 0, clip: {}, clipA: { c: 0, p: 0 }, rc: {}, rcA: 0, proofs: {}, seenAwayInfo: false, badges: {}, streak: { last: '', n: 0 }, today: { d: '', xp: 0 }, combo: 0, bestCombo: 0, codeRuns: 0, sbRuns: 0, drafts: {}, created: 0, lastSeen: 0 };
 function lsGet(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 let S = Object.assign(JSON.parse(JSON.stringify(DEF)), lsGet(LS) || {});
@@ -333,6 +333,7 @@ function statusHtml() {
  <span class="it" id="apptime" title="${esc(tr('appTime'))}">🕒 ${fmtTime(appSecNow())}</span>
  <span class="it" id="appleaves" title="${esc(tr('awayCnt'))}">🚪 ${S.away.n}</span>
  <span class="it" id="appclip" title="${esc(tr('clipTip'))}">📋 ${clipAll().c}/${clipAll().p}</span>
+ <span class="it" id="apprc" title="${esc(tr('rcTip'))}">🖱️ ${S.rcA || 0}</span>
  <span class="it">🎯 ${tr('daily')} ${Math.min(S.today.d === todayStr() ? S.today.xp : 0, 50)}/50</span>` : ''}
  <span class="it desk-only">UTF-8</span><span class="it desk-only">4 spaces</span>
 </div>`;
@@ -404,7 +405,7 @@ ${next ? `<div class="row-btns"><button class="btn pri" data-act="lesson" data-a
  <div class="stat"><div class="l">🔥 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div>
  <div class="stat"><div class="l">🏅 ${tr('badges')}</div><div class="v">${Object.keys(S.badges).length}</div></div>
  <div class="stat" title="${esc(tr('appTimeD'))}"><div class="l">🕒 ${tr('appTime')}</div><div class="v" data-cnt="apptime">${fmtTime(appSecNow())}</div></div>
- <div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div><div class="stat" title="${esc(tr('clipTip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v" data-cnt="clip">${clipHtml()}</div></div>
+ <div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div><div class="stat" title="${esc(tr('clipTip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v" data-cnt="clip">${clipHtml()}</div></div><div class="stat" title="${esc(tr('rcTip'))}"><div class="l">🖱️ ${tr('rcCnt')}</div><div class="v" data-cnt="rclick">${rcHtml()}</div></div>
  <div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div>
 </div>
 <div class="quick">
@@ -565,7 +566,7 @@ function profileView() {
 <h2>📊 ${tr('stats')}</h2><div class="statgrid"><div class="stat"><div class="l">💎 XP</div><div class="v">${S.xp}</div></div><div class="stat"><div class="l">✅ ${tr('tasksDone')}</div><div class="v">${st.okCount}/${total}</div></div>
 <div class="stat"><div class="l">🎯 ${tr('accuracy')}</div><div class="v">${st.okCount ? Math.round(st.first / st.okCount * 100) : 0}%</div></div><div class="stat"><div class="l">🔥 ${tr('bestCombo')}</div><div class="v">${S.bestCombo}</div></div>
 <div class="stat"><div class="l">📅 ${tr('streak')}</div><div class="v">${S.streak.n}</div></div><div class="stat"><div class="l">▶ ${tr('codeRuns')}</div><div class="v">${S.codeRuns}</div></div>
-<div class="stat" title="${esc(tr('appTimeD'))}"><div class="l">🕒 ${tr('appTime')}</div><div class="v" data-cnt="apptime">${fmtTime(appSecNow())}</div></div><div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div><div class="stat" title="${esc(tr('clipTip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v" data-cnt="clip">${clipHtml()}</div></div><div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div></div>
+<div class="stat" title="${esc(tr('appTimeD'))}"><div class="l">🕒 ${tr('appTime')}</div><div class="v" data-cnt="apptime">${fmtTime(appSecNow())}</div></div><div class="stat" title="${esc(tr('awayTip'))}"><div class="l">🚪 ${tr('awayCnt')}</div><div class="v" data-cnt="leaves">${awayHtml(S.away)}</div></div><div class="stat" title="${esc(tr('clipTip'))}"><div class="l">📋 ${tr('clipCnt')}</div><div class="v" data-cnt="clip">${clipHtml()}</div></div><div class="stat" title="${esc(tr('rcTip'))}"><div class="l">🖱️ ${tr('rcCnt')}</div><div class="v" data-cnt="rclick">${rcHtml()}</div></div><div class="stat"><div class="l">⏱ ${tr('studyTime')}</div><div class="v">${fmtTime(studyTime())}</div></div></div>
 <div class="row-btns"><button class="btn pri" data-act="progress">💾 ${tr('progress')}</button><button class="btn" style="color:var(--bad)" data-act="resetall">🗑️ ${tr('resetProg')}</button></div>
 <h2>📝 ${tr('grades')}</h2>${(() => { const C = course(); const all = gradeOf(S.done, allTasks(), true);
   return `<div class="tscroll"><table class="tbl"><thead><tr><th>${W().ch}</th><th>${tr('tProg')}</th><th>⭐</th><th>${tr('grade')}</th><th>⏱</th></tr></thead><tbody>${C.map((ch, ci) => { const ts = chapTasks(ch); const g = gradeOf(S.done, ts, true);
@@ -786,7 +787,7 @@ document.addEventListener('copy', e => onClip(e, 'c'), true);
 document.addEventListener('cut', e => onClip(e, 'c'), true);
 document.addEventListener('paste', e => onClip(e, 'p'), true);
 // previews in frames (same origin): their copy/paste events do not reach this document, so hook them too
-function clipHookFrame(f) { try { const d = f.contentDocument; if (!d || d.__clipHook) return; d.__clipHook = 1; d.addEventListener('copy', e => onClip(e, 'c'), true); d.addEventListener('cut', e => onClip(e, 'c'), true); d.addEventListener('paste', e => onClip(e, 'p'), true); } catch (e) { /* other origin */ } }
+function clipHookFrame(f) { try { const d = f.contentDocument; if (!d || d.__clipHook) return; d.__clipHook = 1; d.addEventListener('copy', e => onClip(e, 'c'), true); d.addEventListener('cut', e => onClip(e, 'c'), true); d.addEventListener('paste', e => onClip(e, 'p'), true); d.addEventListener('contextmenu', onRc); } catch (e) { /* other origin */ } }
 document.addEventListener('load', e => { if (e.target && e.target.tagName === 'IFRAME') clipHookFrame(e.target); }, true);
 setInterval(() => document.querySelectorAll('iframe').forEach(clipHookFrame), 1000);
 function clipLive() {
@@ -802,6 +803,28 @@ function clipChip() {
   c.textContent = '📋 ' + x.c + ' / ' + x.p; c.style.color = x.p ? 'var(--bad)' : '';
 }
 setInterval(clipChip, 1000);
+/* right mouse button: counted when the browser's own menu opens (copy / paste / inspect…), in the whole app and per task.
+   The app's own context menus (e.g. the window designer) prevent the browser menu and are not counted. */
+const rcOf = id => (S.rc || {})[id] || 0;
+const rcInTasks = () => Object.values(S.rc || {}).reduce((a, n) => a + n, 0);
+function rcHtml() { const t = rcInTasks(); return `${S.rcA || 0}` + (t ? ` <small class="muted">(${tr('clipInTasks')}: ${t})</small>` : ''); }
+function onRc(e) {
+  if (e.defaultPrevented || !S.onboarded || V.view === 'teacher' || (e.target && e.target.closest && e.target.closest('#ov'))) return;
+  S.rcA = (S.rcA || 0) + 1; const t = clipTask(); let n = 0;
+  if (t) { S.rc = S.rc || {}; n = S.rc[t.id] = (S.rc[t.id] || 0) + 1; }
+  save(); rcLive();
+  kapiSay('🖱️ ' + tr('kapiRc', { n: S.rcA }) + (t ? '<br>' + tr('clipTaskNote', { n }) : ''), 'think');
+}
+document.addEventListener('contextmenu', onRc); // bubble phase: the app's own menus have already called preventDefault
+function rcLive() {
+  document.querySelectorAll('[data-cnt=rclick]').forEach(e => { e.innerHTML = rcHtml(); });
+  const sb = document.getElementById('apprc'); if (sb) sb.textContent = '🖱️ ' + (S.rcA || 0);
+  const tm = document.getElementById('tclipchip') || document.getElementById('ttimer') || document.getElementById('tt'); const t = V.view === 'lesson' && V.phase === 'tasks' && typeof curTask === 'function' ? curTask() : null;
+  let c = document.getElementById('trcchip'); if (!tm || !t) return; const n = rcOf(t.id); if (!n) { if (c) c.remove(); return; }
+  if (!c || c.dataset.id !== t.id) { if (c) c.remove(); c = document.createElement('span'); c.id = 'trcchip'; c.className = 'chip'; c.dataset.id = t.id; c.title = tr('rcLive'); tm.parentNode.insertBefore(c, tm.nextSibling); }
+  c.textContent = '🖱️ ' + n;
+}
+setInterval(rcLive, 1000);
 function liveCounters() {
   document.querySelectorAll('[data-cnt=leaves]').forEach(e => { e.innerHTML = awayHtml(S.away); });
   document.querySelectorAll('[data-cnt=apptime]').forEach(e => { e.textContent = fmtTime(appSecNow()); });
@@ -899,7 +922,7 @@ function payload() {
   const done = {}; for (const id in S.done) { const d = S.done[id]; done[id] = [d.ok ? 1 : 0, d.first ? 1 : 0, d.tries || 0, d.rv ? 1 : 0]; }
   const time = {}; for (const id in S.time) time[id] = Math.round(S.time[id]);
   const proof = {}; for (const id in (S.proofs || {})) if (S.done[id] && S.done[id].ok) proof[id] = S.proofs[id];
-  return { app: 'pykapi', v: 2, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, awayT: S.awayT || {}, appt: [appSecNow()], clip: clipPack(), clipA: [clipAll().c, clipAll().p], proof, ide: S.ide, theme: S.theme, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
+  return { app: 'pykapi', v: 2, name: S.name, cls: S.cls, stage: S.stage, xp: S.xp, done, stars: S.stars, badges: Object.keys(S.badges), time, away: { n: S.away.n, sec: Math.round(S.away.sec) }, awayL: S.awayL, awayT: S.awayT || {}, appt: [appSecNow()], clip: clipPack(), clipA: [clipAll().c, clipAll().p], rc: Object.fromEntries(Object.entries(S.rc || {}).filter(([, n]) => n)), rcA: S.rcA || 0, proof, ide: S.ide, theme: S.theme, streak: S.streak.n, bestCombo: S.bestCombo, codeRuns: S.codeRuns, created: S.created, ts: Date.now(), lang: S.lang };
 }
 async function encodeProgress(obj) {
   const json = JSON.stringify(obj); const sum = fnv(SALT + json); let bytes = new TextEncoder().encode(json); let fl = 'p';
@@ -985,7 +1008,7 @@ async function importStudentText(text) {
   let o; try { o = await decodeProgress(text); if (o.kind === 'cfg') throw 0; } catch (e) { toast('⚠️ ' + tr('badCode')); return; }
   confirmBox(tr('impQ', { name: esc(o.name), xp: o.xp }), () => {
     const done = {}; for (const id in o.done) { const d = o.done[id]; done[id] = { ok: d[0], first: d[1], tries: d[2], rv: d[3] || 0 }; }
-    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, awayT: o.awayT || {}, appMs: ((o.appt || [])[0] || 0) * 1000, proofs: o.proof || {}, clip: clipUnpack(o.clip), clipA: { c: (o.clipA || [])[0] || 0, p: (o.clipA || [])[1] || 0 }, onboarded: true }); APP.since = 0;
+    Object.assign(S, { name: o.name, cls: o.cls || '', stage: o.stage, xp: o.xp, done, stars: o.stars || {}, bestCombo: o.bestCombo || 0, codeRuns: o.codeRuns || 0, time: o.time || {}, away: o.away || { n: 0, sec: 0 }, awayL: o.awayL || {}, awayT: o.awayT || {}, appMs: ((o.appt || [])[0] || 0) * 1000, proofs: o.proof || {}, clip: clipUnpack(o.clip), clipA: { c: (o.clipA || [])[0] || 0, p: (o.clipA || [])[1] || 0 }, rc: o.rc || {}, rcA: o.rcA || 0, onboarded: true }); APP.since = 0;
     S.badges = {}; (o.badges || []).forEach(b => S.badges[b] = Date.now()); S.streak = { last: todayStr(), n: o.streak || 1 };
     save(); render(); confetti(); toast('✔ ' + tr('impOk'));
   });
